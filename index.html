@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCS invoices</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CCS Invoices">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="config.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0c);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--card:light-dark(#f5f5f5,#171717);--g:#1f9d55;--b:#1e63d6;--warn:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:12px 16px;display:flex;align-items:center;gap:12px;transition:background .2s}
+header.blue{background:var(--b);color:#fff}header.green{background:var(--g);color:#fff}
+header.both{background:linear-gradient(90deg,var(--g) 50%,var(--b) 50%);color:#fff}
+header h1{font-size:20px;flex:1}
+header .no{font:700 22px "Space Grotesk",sans-serif}
+.hb{background:transparent;border:1.5px solid currentColor;border-radius:10px;padding:8px 12px;min-height:44px;color:inherit}
+main{max-width:720px;margin:0 auto;padding:16px 16px 120px}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<header id="hd"><h1 id="ht">CCS invoices</h1><span class="no" id="hn"></span><button class="hb" id="hback" hidden>Done</button></header>
+
+<style>
+.big{display:block;width:100%;min-height:64px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font:700 20px "Space Grotesk",sans-serif;margin:8px 0 6px}
+.li{display:flex;gap:12px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:start}
+.li b{font:700 18px "Space Grotesk",sans-serif;width:64px}
+.li span{flex:1}
+.tag{font-size:13px;border-radius:99px;padding:2px 10px;border:1px solid var(--line)}
+.tag.done{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-left:4px;vertical-align:middle}
+.set{margin-top:28px;padding:16px;border-radius:14px;background:var(--card)}
+.set h3{font-size:18px;margin-bottom:8px}
+</style>
+<style>
+.jh{display:flex;align-items:baseline;justify-content:space-between;margin:6px 0 10px}
+.jh h2{font-size:24px}
+.job{display:flex;gap:12px;align-items:center;width:100%;text-align:start;padding:14px;margin-bottom:10px;border-radius:14px;border:2px solid var(--line);background:var(--bg)}
+.job .tm{font:700 15px "Space Grotesk",sans-serif;width:58px;flex:none}
+.job .nm{font-weight:600}
+.job small{display:block;color:var(--mut);font-size:13px}
+.job .st{font-size:13px;font-weight:600;border-radius:99px;padding:4px 10px;flex:none}
+.job.todo{border-color:var(--warn)}.job.todo .st{background:var(--warn);color:#fff}
+.job.draft .st{background:var(--card);border:1px solid var(--line)}
+.job.done{opacity:.7}.job.done .st{background:var(--ink);color:var(--bg)}
+.rb{font-size:12px;font-weight:600;border:1.5px solid currentColor;border-radius:6px;padding:0 5px;margin-left:6px}
+.sec{font:700 18px "Space Grotesk",sans-serif;margin:22px 0 10px}
+.bn{border-radius:12px;padding:10px 14px;margin:4px 0 10px;font-size:14px;font-weight:600}
+.bn.test{background:#fff4c2;color:#5a4500}.bn.off{background:var(--card);border:1.5px solid var(--line)}.bn.err{background:#fde2e2;color:#8a1c1c}
+.job.queued .st{background:#fff4c2;color:#5a4500}
+.lockmsg{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--card);font-weight:600}
+#modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+#modal .mb{background:var(--bg);width:100%;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#modal h3{font-size:20px;margin-bottom:8px}
+#modal .row{display:flex;gap:10px;margin-top:14px}#modal .row button{flex:1;min-height:52px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600}
+#modal .row .pri{background:var(--ink);color:var(--bg)}
+#pdfhost{position:fixed;left:0;top:0;z-index:-10;pointer-events:none;display:none}
+.ghost{display:block;width:100%;min-height:52px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600;margin:6px 0}
+.appt{border-left:4px solid var(--ink);background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.appt b{font-family:"Space Grotesk",sans-serif;font-size:16px}
+.appt p{margin:6px 0 0;white-space:pre-wrap}
+.appt a{color:inherit;font-weight:600}
+</style>
+<section id="vList">
+  <div id="banner"></div>
+  <div class="jh"><h2 id="jTitle">Today's jobs</h2><span class="note" id="jDate"></span></div>
+  <div class="chips" id="days"></div>
+  <p class="note" id="jSum"></p>
+  <div id="jobs"></div>
+  <p class="note"><span id="jUpd"></span> <button type="button" class="hb" id="refresh" style="color:var(--ink);min-height:36px;padding:4px 10px">Update jobs</button></p>
+  <div id="owed"></div>
+  <button class="ghost" id="newBtn">+ Invoice for a job not on the calendar</button>
+  <p class="note" id="nextNote"></p>
+  <div class="sec">All invoices</div><div id="list"></div>
+  <div class="set">
+    <h3>Settings</h3>
+    <div class="row2">
+      <label class="f">Next invoice number<input id="sNext" inputmode="numeric"></label>
+      <label class="f">Hourly rate ($)<input id="sRate" inputmode="decimal"></label>
+    </div>
+    <label class="f">App code (from Taci, typed once)<input id="sKey" autocomplete="off" autocapitalize="characters"></label>
+    <p class="note" id="sConn"></p>
+    <p class="note">Invoices and drafts are kept on this phone until they're sent. Always open the app from its Home Screen icon.</p>
+  </div>
+</section>
+
+<style>
+fieldset{border:0;margin:0 0 14px;padding:16px;border-radius:14px;background:var(--card)}
+legend{font:700 18px "Space Grotesk",sans-serif;padding:0;float:left;width:100%;margin-bottom:10px}
+legend+*{clear:both}
+.f{display:block;font-size:14px;color:var(--mut);margin-bottom:10px}
+.f input,.f textarea{display:block;width:100%;margin-top:4px;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+.f textarea{min-height:120px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lab{font-size:14px;color:var(--mut);margin:4px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:8px}
+.chip::before{content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:4px;flex:none}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;font-size:13px;font-weight:700}
+.flag{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);margin-bottom:8px;text-align:start}
+.flag i{width:22px;height:22px;border-radius:50%;border:2px solid currentColor;flex:none}
+.flag small{display:block;color:var(--mut);font-size:13px}
+.flag.g[aria-pressed=true]{border-color:var(--g);background:color-mix(in srgb,var(--g) 14%,var(--bg))}.flag.g[aria-pressed=true] i{background:var(--g);border-color:var(--g)}
+.flag.b[aria-pressed=true]{border-color:var(--b);background:color-mix(in srgb,var(--b) 14%,var(--bg))}.flag.b[aria-pressed=true] i{background:var(--b);border-color:var(--b)}
+.flag.r[aria-pressed=true]{border-color:var(--ink)}.flag.r[aria-pressed=true] i{background:var(--ink)}
+.flag.x[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}.flag.x[aria-pressed=true] i{background:var(--warn);border-color:var(--warn)}
+.part{display:grid;grid-template-columns:56px minmax(0,1fr) 96px 40px;gap:6px;align-items:end;margin-bottom:6px}
+.part input{width:100%;font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 8px;min-height:46px}
+.part .rm{min-height:46px;border:0;background:none;font-size:22px;color:var(--mut)}
+.add{min-height:44px;border:1.5px dashed var(--line);background:none;border-radius:10px;width:100%}
+.tot{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:16px;margin-top:8px}
+.tot b{font-family:"Space Grotesk",sans-serif}
+.tot .T{font:700 24px "Space Grotesk",sans-serif;border-top:2px solid var(--ink);padding-top:6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:6}
+.bar button{flex:1;min-height:52px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600}
+.bar .pri{background:var(--ink);color:var(--bg)}
+</style>
+<section id="vEdit" hidden>
+  <div id="lock"></div>
+  <div id="appt"></div>
+  <form id="fm" autocomplete="off"><fieldset id="fmset" style="all:unset;display:block">
+  <fieldset><legend>Client</legend>
+    <div class="row2"><label class="f">Date<input data-k="date" type="date"></label><label class="f">Email<input data-k="email" type="email" inputmode="email"></label></div>
+    <label class="f">Name<input data-k="name"></label>
+    <label class="f">Preferred name (used in the email greeting)<input data-k="pref"></label>
+    <label class="f">Phone (not printed)<input data-k="phone" inputmode="tel"></label>
+    <label class="f">Street<input data-k="street"></label>
+    <label class="f">City, state, zip<input data-k="city"></label>
+    <button type="button" class="flag r" data-t="rental"><i></i><span>Rental</span></button>
+    <button type="button" class="flag g" data-t="green"><i></i><span>Follow up (green dot)<small>Work to quote or schedule</small></span></button>
+    <button type="button" class="flag b" data-t="blue"><i></i><span>Remote reminder (blue dot)<small>RCK-K / RCK-I · goes on the reminder calendar 6 months out</small></span></button>
+  </fieldset>
+
+  <fieldset><legend>Unit</legend>
+    <div class="lab">Type</div>
+    <div class="chips" data-m="type" data-o="dv:Direct Vent,bv:B-Vent,zc:ZC,fs:FS,in:IN"></div>
+    <div class="row2"><label class="f">Make<input data-k="make"></label><label class="f">Model<input data-k="model"></label></div>
+    <div class="row2"><label class="f">Serial #<input data-k="serial"></label><label class="f">Date code<input data-k="dcode"></label></div>
+  </fieldset>
+
+  <fieldset><legend>Checklist</legend>
+    <div class="lab">Fuel type</div><div class="chips" data-s="fuel" data-o="NG,LPG"></div>
+    <div class="lab">Blower</div><div class="chips" data-s="blower" data-o="Yes,No"></div>
+    <div class="lab">Burner condition</div><div class="chips" data-s="burner" data-o="Good,Fair,Damaged"></div>
+    <div class="row2"><label class="f">Incoming (wc)<input data-k="inc" inputmode="decimal"></label><label class="f">Manifold (wc)<input data-k="man" inputmode="decimal"></label></div>
+    <label class="f">Wire resistance (mV)<input data-k="wire" inputmode="decimal"></label>
+    <div class="row2"><label class="f">Thermopile under load (mV)<input data-k="tpl" inputmode="decimal"></label><label class="f">Thermopile no load (mV)<input data-k="tpn" inputmode="decimal"></label></div>
+    <div class="lab">Valve system</div><div class="chips" data-s="valve" data-o="Millivolt,IPI,Left in CPI,Other"></div>
+    <label class="f">Valve model / notes<input data-k="valveTxt"></label>
+    <div class="lab">Control type</div><div class="chips" data-s="control" data-o="Remote,Switch,Tstat"></div>
+    <label class="f">Control model / notes<input data-k="controlTxt"></label>
+    <button type="button" class="flag r" data-t="batt"><i></i><span>Replace batteries in remote / receiver every 6 months</span></button>
+  </fieldset>
+
+  <fieldset><legend>Work</legend>
+    <label class="f">Problem as described by customer<textarea data-k="problem"></textarea></label>
+    <label class="f">Description of work<textarea data-k="work"></textarea></label>
+    <label class="f">Return estimate<input data-k="retEst"></label>
+    <button type="button" class="flag r" data-t="summer"><i></i><span>Summer reminder</span></button>
+    <button type="button" class="flag x" data-t="nonop"><i></i><span>Unit is non-operational, do not use fireplace</span></button>
+  </fieldset>
+
+  <fieldset><legend>Parts and labor</legend>
+    <div class="part lab"><span>Qty</span><span>Part</span><span>Amount</span><span></span></div>
+    <div id="parts"></div>
+    <button type="button" class="big" id="pickPart" style="min-height:52px;font-size:17px">+ Add part from price list</button>
+    <button type="button" class="add" id="addPart">+ Part not on the list (type it in)</button>
+    <div class="row2" style="margin-top:14px"><label class="f">Hours<input data-k="hrs" inputmode="decimal"></label><label class="f">Tax rate (%)<input data-k="tax" inputmode="decimal"></label></div>
+    <div class="tot" id="tot"></div>
+  </fieldset>
+
+  <fieldset><legend>Payment</legend>
+    <div class="chips" data-m="pay" data-o="check:Check,cash:Cash,visa:Visa,mc:Mastercard,amex:AmEx,disc:Discover"></div>
+    <p class="note">Card payments still go through Tap to Pay; check the card type here.</p>
+  </fieldset>
+
+  <fieldset><legend>Email</legend>
+    <button type="button" class="flag g" data-t="review"><i></i><span>Ask for a Google review<small>Only for clients who are really happy. Adds a review link to the invoice email.</small></span></button>
+  </fieldset>
+  </fieldset></form>
+</section>
+
+<style>
+#vPrev{padding-top:8px}
+.wrap{overflow:hidden}
+.sheet{width:1100px;transform-origin:0 0;background:#fff;color:#111;font:12px/1.3 Inter,Arial,sans-serif;border:1.5px solid #111;display:grid;grid-template-columns:3fr 1fr}
+.sheet *{border-color:#111}
+.sheet .mainc{border-right:1.5px solid}
+.top{display:grid;grid-template-columns:1.25fr 1fr 1.15fr;border-bottom:1.5px solid}
+.top>div{border-right:1.5px solid}.top>div:last-child{border-right:0}
+.c{padding:4px 6px;border-bottom:1px solid;min-height:24px}
+.c:last-child{border-bottom:0}
+.lb{font-size:10px;color:#444;display:block}
+.hw{font:500 15px "Space Grotesk",Arial,sans-serif}
+.ctr{text-align:center}
+.shade{background:#e6e6e6;font-weight:600;text-align:center}
+.bx{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+.bx::before{content:"";width:11px;height:11px;border:1.3px solid #111;display:inline-block;font-size:10px;line-height:11px;text-align:center}
+.bx.on::before{content:"✕";font-weight:700}
+.pg{display:grid;grid-template-columns:34px 1fr 64px}
+.pg>span{border-right:1px solid;border-bottom:1px solid;padding:4px 5px;min-height:24px}
+.pg>span:nth-child(3n){border-right:0}
+.desc{padding:4px 8px;min-height:24px;border-bottom:1px solid;white-space:pre-wrap}
+.rt .c{display:flex;gap:6px;align-items:baseline}
+.ttl{font:700 18px "Space Grotesk",Arial,sans-serif}
+.warr{grid-column:1/-1;border-top:1.5px solid;padding:5px 6px;font-size:10.5px}
+.nonop{padding:6px;text-align:center;font-weight:600;border-top:1px solid}
+.nonop.on{color:#c62828}
+.dots{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
+.dots i{width:16px;height:16px;border-radius:50%;display:inline-block}
+</style>
+<section id="vPrev" hidden>
+  <p class="note">How the client's invoice will look. The finished build turns this into the PDF that gets emailed.</p>
+  <p id="intern" class="note"></p>
+  <style>.mail{background:var(--card);border-radius:12px;padding:14px 16px;margin:6px 0 16px;font-size:15px;white-space:pre-wrap}.mail b{font-family:"Space Grotesk",sans-serif}</style>
+  <div class="mail" id="mail"></div>
+  <div class="wrap" id="wrap"><div class="sheet" id="sheet"></div></div>
+</section>
+
+<style>
+#pick{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+#pick .ph{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#pick input{flex:1;font-size:16px;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+#pick .pl{overflow-y:auto;flex:1;padding:0 16px 40px}
+.pi{display:flex;gap:10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;min-height:56px}
+.pi span{flex:1}.pi small{display:block;color:var(--mut);font-size:13px}
+.pi b{font:700 17px "Space Grotesk",sans-serif}
+.np{color:var(--warn);font-size:12px;font-weight:600}
+</style>
+<div id="pick" hidden>
+  <div class="ph"><input id="pq" type="search" placeholder="Search part, brand or part #" aria-label="Search parts"><button type="button" class="hb" id="pclose" style="color:var(--ink)">Close</button></div>
+  <div class="pl" id="pl"></div>
+</div>
+<div id="modal" hidden><div class="mb"><h3 id="mT"></h3><div id="mB" class="note" style="font-size:15px;color:var(--ink);white-space:pre-wrap"></div><div class="row"><button type="button" id="mNo">Not yet</button><button type="button" class="pri" id="mYes">Send</button></div></div></div>
+<div id="pdfhost"><div class="sheet" id="pdfsheet"></div></div>
+<div class="bar" id="bar" hidden>
+  <button type="button" id="bPrev">Preview</button>
+  <button type="button" class="pri" id="bDone">Finish &amp; send</button>
+</div>
+
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script>
+{
+const K='ccs-inv-v1';
+let db={next:10299,rate:250,inv:[]};
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.inv))db=s}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+const money=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const usDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return`${m}/${d}/${y.slice(2)}`};
+let cur=null,view='list';
+
+const CFG=window.CCS_CONFIG||{};
+const JK='ccs-jobs-v1',CK='ccs-key';
+let jobsCache={at:0,jobs:[],test:true};
+try{const s=JSON.parse(localStorage.getItem(JK));if(s&&Array.isArray(s.jobs))jobsCache=s}catch(e){}
+let appKey='';try{appKey=localStorage.getItem(CK)||''}catch(e){}
+let lastErr='';
+let SELDAY=today();
+const addDays=(ds,n)=>{const[y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+
+const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h).replace(/<br\s*\/?>/gi,'\n');return d.textContent};
+function parse(ev){
+  const raw=ev.description||'',t=txt(raw);
+  const folder=(raw.match(/Invoice Folder:<\/b>\s*<a href="([^"]+)"/)||[])[1]||'';
+  const email=((t.match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[])[0]||'').toLowerCase();
+  const phone=(t.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)||[])[0]||'';
+  const tax=(t.match(/Tax Rate:\s*([\d.]+)\s*%/)||[])[1]||'';
+  let title=ev.summary.replace(/^[^\dA-Za-z]*/,'').replace(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*-\s*/,'');
+  const lock=(title.match(/🔒\s*(\w+)/)||[])[1]||'';
+  const rental=/🏠/.test(t)||/rental/i.test(title);
+  const name=title.replace(/\[[^\]]*\]/g,'').replace(/🔒\s*\w+/,'').replace(/\s*-?\s*\(?rental\)?/ig,'').replace(/\s+/g,' ').trim();
+  const loc=(ev.location||'').replace(/,\s*USA$/,'');const ci=loc.indexOf(',');
+  const notes=t.replace(/📁 Invoice Folder:[^\n]*\n*/,'').replace(phone,'').replace(new RegExp(email.replace(/[.+]/g,'\\$&'),'i'),'').replace(/🏠/g,'').replace(/^\s+|\s+$/g,'').replace(/\n{3,}/g,'\n\n');
+  const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
+  return{pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
+}
+let JOBS=jobsCache.jobs.map(parse);
+const t12=s=>{let[h,m]=s.split(':').map(Number);return`${(h+11)%12+1}:${String(m).padStart(2,'0')}`};
+const invFor=j=>db.inv.find(v=>v.ev===j.ev);
+function jobCard(j){
+  const v=invFor(j),st=!v?'todo':v.status==='sent'?'done':v.status==='queued'?'queued':'draft';
+  const lab={todo:'Not written',done:v?'#'+v.n+' sent ✓':'',queued:v?'#'+v.n+' waiting to send':'',draft:v?'#'+v.n+' draft':''}[st];
+  return`<button class="job ${st}" data-ev="${esc(j.ev)}"><span class="tm">${t12(j.start)}</span><span style="flex:1"><span class="nm">${esc(j.name)}</span>${j.rental?'<span class="rb">Rental</span>':''}<small>${esc(j.street)}${j.city?', '+esc(j.city.split(',')[0]):''}</small></span><span class="st">${lab}</span></button>`;
+}
+const isDone=v=>v&&(v.status==='sent'||v.status==='queued');
+function renderJobs(){
+  const T=today();
+  const days=[...new Set(JOBS.map(j=>j.day).filter(d=>d>=T))].sort().slice(0,7);
+  if(!days.includes(T))days.unshift(T);
+  if(!days.includes(SELDAY))SELDAY=T;
+  const lab=d=>d===T?'Today':new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+  $('#days').innerHTML=days.map(d=>`<button type="button" class="chip" data-day="${d}" aria-pressed="${d===SELDAY}">${lab(d)}</button>`).join('');
+  $('#jTitle').textContent=SELDAY===T?"Today's jobs":'Jobs';
+  $('#jDate').textContent=new Date(SELDAY+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const td=JOBS.filter(j=>j.day===SELDAY).sort((a,b)=>a.start.localeCompare(b.start));
+  $('#jobs').innerHTML=td.map(jobCard).join('')||`<p class="note">${jobsCache.at?'No jobs on the calendar for this day.':'Jobs haven\'t loaded yet. Open the app once with signal.'}</p>`;
+  const left=td.filter(j=>!isDone(invFor(j))).length;
+  $('#jSum').textContent=!td.length?'':left?`${left} of ${td.length} still need a finished invoice.`:'All invoices for this day are finished.';
+  const owed=JOBS.filter(j=>j.day<T&&j.day>=addDays(T,-14)&&!isDone(invFor(j)));
+  $('#owed').innerHTML=owed.length?`<div class="sec" style="color:var(--warn)">Still not written from earlier days</div>`+owed.map(j=>jobCard(j).replace('<span class="tm">'+t12(j.start),'<span class="tm">'+usDate(j.day))).join(''):'';
+  $('#jUpd').textContent=jobsCache.at?'Jobs updated '+new Date(jobsCache.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})+'.':'';
+  banner();
+}
+function banner(){
+  const q=db.inv.filter(v=>v.status==='queued').length,b=[];
+  if(jobsCache.test)b.push('<div class="bn test">TEST MODE: invoice emails go to Taci, not clients.</div>');
+  if(!navigator.onLine)b.push(`<div class="bn off">No signal. Keep working; ${q?q+' invoice'+(q>1?'s':'')+' will send':'invoices will send'} when you're back in range.</div>`);
+  else if(q)b.push(`<div class="bn off">${q} invoice${q>1?'s':''} waiting to send…</div>`);
+  if(!appKey)b.push('<div class="bn err">Enter the app code in Settings (bottom of this page).</div>');
+  else if(lastErr)b.push(`<div class="bn err">${esc(lastErr)}</div>`);
+  $('#banner').innerHTML=b.join('');
+}
+function renderAppt(){
+  const j=cur&&cur.ev&&JOBS.find(x=>x.ev===cur.ev);
+  $('#appt').innerHTML=j?`<div class="appt"><b>From the appointment</b>${j.lock?` · 🔒 ${esc(j.lock)}`:''}<p>${esc(j.notes)}</p>${j.folder?`<p><a href="${esc(j.folder)}">Open past invoices folder</a></p>`:''}</div>`:'';
+}
+function fromJob(j){
+  const v=blank();Object.assign(v,{pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
+  return v;
+}
+
+function calc(v){
+  const parts=v.parts.reduce((a,p)=>a+num(p.a),0);
+  const tax=Math.round(parts*num(v.tax))/100;
+  const labor=num(v.hrs)*num(v.rate);
+  return{parts,tax,labor,pt:parts+tax,total:labor+parts+tax};
+}
+
+function show(v){
+  view=v;
+  $('#vList').hidden=v!=='list';$('#vEdit').hidden=v!=='edit';$('#vPrev').hidden=v!=='prev';
+  $('#bar').hidden=v==='list';$('#hback').hidden=v==='list';
+  $('#hback').textContent=v==='prev'?'Edit':'Done';
+  $('#bPrev').textContent=v==='prev'?'Edit':'Preview';
+  if(v==='list'){cur=null;renderList()}
+  if(v==='prev')renderSheet();
+  head();scrollTo(0,0);
+}
+function head(){
+  const h=$('#hd');h.className='';
+  if(cur){const g=cur.green,b=cur.blue;h.className=g&&b?'both':b?'blue':g?'green':'';$('#hn').textContent='#'+cur.n;$('#ht').textContent=cur.name||'New invoice'}
+  else{$('#hn').textContent='';$('#ht').textContent='CCS invoices'}
+  if(cur){$('#bDone').textContent=cur.status==='draft'?'Finish & send':cur.status==='queued'?'Take back to edit':'Sent ✓';$('#bDone').disabled=cur.status==='sent';lockUI()}
+}
+
+function renderList(){
+  renderJobs();
+  $('#sConn').textContent=!CFG.apiUrl?'Not connected to the server yet.':!appKey?'Enter the app code to connect.':jobsCache.at?'Connected'+(jobsCache.test?' (test mode).':'.'):'';
+  $('#sNext').value=db.next;$('#sRate').value=db.rate;
+  $('#nextNote').textContent=`Next number: ${db.next}`;
+  const L=[...db.inv].sort((a,b)=>b.n-a.n);
+  $('#list').innerHTML=L.length?L.map(v=>`<button class="li" data-n="${v.n}"><b>${v.n}</b><span>${esc(v.name||'No name yet')}${v.green?'<i class="dot" style="background:var(--g)"></i>':''}${v.blue?'<i class="dot" style="background:var(--b)"></i>':''}<br><small class="note">${usDate(v.date)} · $${money(calc(v).total)}</small></span><span class="tag ${v.status==='done'?'done':''}">${v.status==='done'?'Finished':'Draft'}</span></button>`).join(''):'<p class="note">No invoices yet.</p>';
+}
+
+function blank(){return{appId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n:db.next,status:'draft',date:today(),review:false,name:'',pref:'',email:'',phone:'',street:'',city:'',rental:false,green:false,blue:false,type:{},make:'',model:'',serial:'',dcode:'',fuel:'',blower:'',burner:'',inc:'',man:'',wire:'',tpl:'',tpn:'',valve:'',valveTxt:'',control:'',controlTxt:'',batt:false,problem:'',work:'',retEst:'',summer:false,nonop:false,parts:[{q:'1',p:'',a:''}],hrs:'',tax:'',rate:db.rate,pay:{}}}
+
+function opts(el){return el.dataset.o.split(',').map(x=>{const[a,b]=x.split(':');return[a,b??a]})}
+function fill(){
+  $$('#fm [data-k]').forEach(i=>i.value=cur[i.dataset.k]??'');
+  $$('#fm [data-t]').forEach(b=>b.setAttribute('aria-pressed',!!cur[b.dataset.t]));
+  $$('#fm [data-m]').forEach(c=>{const m=c.dataset.m;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-mk="${k}" aria-pressed="${!!cur[m][k]}">${l}</button>`).join('')});
+  $$('#fm [data-s]').forEach(c=>{const s=c.dataset.s;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-sk="${esc(k)}" aria-pressed="${cur[s]===k}">${l}</button>`).join('')});
+  parts();tot();renderAppt();
+}
+function parts(){
+  $('#parts').innerHTML=cur.parts.map((p,i)=>`<div class="part"><input data-pi="${i}" data-pf="q" inputmode="decimal" value="${esc(p.q)}" aria-label="Quantity"><input data-pi="${i}" data-pf="p" value="${esc(p.p)}" aria-label="Part"><input data-pi="${i}" data-pf="a" inputmode="decimal" value="${esc(p.a)}" aria-label="Amount"><button type="button" class="rm" data-rm="${i}" aria-label="Remove part">×</button></div>`).join('');
+}
+function tot(){
+  const c=calc(cur);
+  $('#tot').innerHTML=`<span>Labor ${num(cur.hrs)} hrs @ $${money(num(cur.rate))}/hr</span><b>$${money(c.labor)}</b><span>Parts</span><b>$${money(c.parts)}</b><span>Tax ${num(cur.tax)}% (on parts)</span><b>$${money(c.tax)}</b><span class="T">Total</span><span class="T">$${money(c.total)}</span>`;
+}
+function lockUI(){
+  const locked=cur&&cur.status!=='draft';
+  $('#fmset').disabled=locked;
+  $('#lock').innerHTML=!locked?'':cur.status==='sent'?`<div class="lockmsg">Sent ${cur.sentAt?new Date(cur.sentAt).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${cur.sentTo?' to '+esc(cur.sentTo):''}${cur.test?' (test mode)':''}. It can't be changed here; tell Taci if something needs fixing.</div>`:'<div class="lockmsg">Waiting for signal to send. Tap "Take back to edit" to change it first.</div>';
+}
+function touch(){cur.updated=Date.now();save();head()}
+
+const bx=(on,l)=>`<span class="bx ${on?'on':''}">${l}</span>`;
+const REVIEW_URL='https://g.page/r/CdGlErCkRonqEBE/review';
+function renderMail(){
+  const v=cur,c=calc(v),P=v.pay,pm=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]);
+  const lines=[`To: ${v.email||'(no email on file)'}`,`Subject: Invoice #${v.n} from Central Coast Fireplace Repair`,'',`Hi ${v.pref||v.name||''},`,'','Your service invoice is attached.','',`Invoice #${v.n}`,`Total: $${money(c.total)}`];
+  if(pm.length)lines.push('Paid by '+pm.join(', '));
+  lines.push('','If you have any questions, reply to this email or text us at 831-515-2450.');
+  if(v.review)lines.push('',"If you were happy with your service, we'd really appreciate a Google review:",REVIEW_URL||'(review link goes here)');
+  lines.push('','Thank you,','Central Coast Fireplace Repair','PO Box 1782, Watsonville, CA 95077');
+  $('#mail').textContent=lines.join('\n');
+}
+function renderSheet(){
+  renderMail();
+  const fl=[cur.green&&'🟢 follow up',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
+  $('#intern').textContent=fl.length?'Office only, not on the client copy: '+fl.join(', ')+'.':'';
+  const v=cur,c=calc(v),T=v.type,P=v.pay;
+  const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
+  const work=(v.work||'').trim();
+  $('#sheet').innerHTML=`
+  <div class="mainc">
+   <div class="top">
+    <div>
+     <div class="c ctr"><div class="ttl">${v.n}</div><b style="font-size:14px">Central Coast Fireplace Repair</b><br>PO Box 1782, Watsonville, CA 95077<br>831-515-2450 &nbsp; Lic # 1068548</div>
+     <div class="c"><span class="lb">Date</span><span class="hw">${usDate(v.date)}</span></div>
+     <div class="c"><span class="lb">Name</span><span class="hw">${esc(v.name)}</span>${v.rental?' <span class="hw">(Rental)</span>':''}</div>
+     <div class="c"><span class="lb">Street</span><span class="hw">${esc(v.street)}</span></div>
+     <div class="c"><span class="lb">City, state, zip</span><span class="hw">${esc(v.city)}</span></div>
+    </div>
+    <div>
+     <div class="c shade">THIS IS AN INVOICE<br>Method of payment</div>
+     <div class="c">${bx(P.check,'Check')}${bx(P.cash,'Cash')}</div>
+     <div class="c">${bx(P.visa,'Visa')}${bx(P.mc,'Mastercard')}</div>
+     <div class="c">${bx(P.amex,'AmEx')}${bx(P.disc,'Discover')}</div>
+     <div class="c shade">Total summary</div>
+     <div class="c"><span class="hw">${num(v.hrs)||''}</span> HRS @ $${money(num(v.rate))}/hr = <span class="hw">${c.labor?money(c.labor):''}</span></div>
+     <div class="c">Parts total (incl. tax) <span class="hw" style="float:right">${c.pt?money(c.pt):''}</span></div>
+     <div class="c"><b>TOTAL</b> <span class="hw" style="float:right">${money(c.total)}</span></div>
+     <div class="c shade">DUE ON RECEIPT</div>
+     <div class="c">${bx(v.summer,'Summer reminder')}</div>
+    </div>
+    <div>
+     <div class="pg"><span class="shade">Qty</span><span class="shade">Parts</span><span class="shade">Amount</span>
+     ${rows.map(p=>`<span class="hw">${esc(p.q&&p.p?p.q:'')}</span><span class="hw">${esc(p.p)}</span><span class="hw">${p.a!==''&&p.a!=null?money(num(p.a)):''}</span>`).join('')}
+     <span></span><span class="shade">Parts total</span><span class="hw">${c.parts?money(c.parts):''}</span>
+     <span></span><span>Tax ${num(v.tax)||''}%</span><span class="hw">${c.tax?money(c.tax):''}</span></div>
+     <div class="c shade">Return estimate</div>
+     <div class="c hw" style="min-height:48px">${esc(v.retEst)}</div>
+    </div>
+   </div>
+   <div class="desc shade">Description of problem as described by customer</div>
+   <div class="desc hw">${esc(v.problem)}</div>
+   <div class="desc shade">Description of work</div>
+   <div class="desc hw" style="min-height:240px">${esc(work)}</div>
+   <div class="nonop ${v.nonop?'on':''}">${bx(v.nonop,'THIS UNIT IS NON-OPERATIONAL, DO NOT USE FIREPLACE')}</div>
+  </div>
+  <div class="rt">
+   <div class="c" style="display:block">${bx(T.dv,'Direct Vent')}${bx(T.zc,'ZC')}<br>${bx(T.bv,'B-Vent')}${bx(T.fs,'FS')}${bx(T.in,'IN')}</div>
+   <div class="c"><span class="lb">Make</span><span class="hw">${esc(v.make)}</span></div>
+   <div class="c"><span class="lb">Model</span><span class="hw">${esc(v.model)}</span></div>
+   <div class="c"><span class="lb">Serial #</span><span class="hw">${esc(v.serial)}</span></div>
+   <div class="c"><span class="lb">Date code</span><span class="hw">${esc(v.dcode)}</span></div>
+   <div class="c shade" style="display:block">Checklist</div>
+   <div class="c" style="display:block"><span class="lb">Fuel type</span>${bx(v.fuel==='NG','NG')}${bx(v.fuel==='LPG','LPG')}</div>
+   <div class="c" style="display:block"><span class="lb">Blower</span>${bx(v.blower==='Yes','Yes')}${bx(v.blower==='No','No')}</div>
+   <div class="c" style="display:block"><span class="lb">Burner condition</span>${bx(v.burner==='Good','Good')}${bx(v.burner==='Fair','Fair')}${bx(v.burner==='Damaged','Damaged')}</div>
+   <div class="c"><span class="lb">Pressures · Incoming</span><span class="hw">${esc(v.inc)}</span> wc</div>
+   <div class="c"><span class="lb">Manifold</span><span class="hw">${esc(v.man)}</span> wc</div>
+   <div class="c"><span class="lb">Wire resistance</span><span class="hw">${esc(v.wire)}</span> mV</div>
+   <div class="c"><span class="lb">Thermopile · Under load</span><span class="hw">${esc(v.tpl)}</span> mV</div>
+   <div class="c"><span class="lb">No load</span><span class="hw">${esc(v.tpn)}</span> mV</div>
+   <div class="c" style="display:block"><span class="lb">Valve system</span>${['Millivolt','IPI','Left in CPI','Other'].map(o=>bx(v.valve===o,o)).join('')}<br><span class="hw">${esc(v.valveTxt)}</span></div>
+   <div class="c" style="display:block"><span class="lb">Control type</span>${['Remote','Switch','Tstat'].map(o=>bx(v.control===o,o)).join('')}<br><span class="hw">${esc(v.controlTxt)}</span></div>
+   <div class="c" style="display:block">${bx(v.batt,'Replace batteries in remote/ receiver every 6 (six) months to prevent corrosion.')}</div>
+  </div>
+  <div class="warr">LIMITED WARRANTY: All material, parts, and equipment are warrantied by the manufacturers' or suppliers' written warranty only. All labor performed by Central Coast Fireplace Repair is warrantied for 30 days or as otherwise indicated in writing. Central Coast Fireplace Repair makes no other warranties, express or implied, and it's agents or technicians are not authorized to make any such warranties on behalf of Central Coast Fireplace Repair. X</div>`;
+  fit();
+}
+function fit(){const w=$('#wrap').clientWidth||360,s=Math.min(1,w/1100),sh=$('#sheet');sh.style.transform=`scale(${s})`;$('#wrap').style.height=sh.offsetHeight*s+'px'}
+const ro=new ResizeObserver(()=>{if(view==='prev')fit()});ro.observe(document.body);
+
+$('#newBtn').addEventListener('click',()=>{cur=blank();db.inv.push(cur);db.next++;save();fill();show('edit')});
+const openJob=e=>{const b=e.target.closest('[data-ev]');if(!b)return;const j=JOBS.find(x=>x.ev===b.dataset.ev);cur=invFor(j);if(!cur){cur=fromJob(j);db.inv.push(cur);db.next++;save()}fill();show('edit')};
+$('#jobs').addEventListener('click',openJob);$('#owed').addEventListener('click',openJob);
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;cur=db.inv.find(v=>v.n==b.dataset.n);fill();show('edit')});
+$('#sNext').addEventListener('change',e=>{const n=parseInt(e.target.value,10);if(n>0){db.next=n;save()}renderList()});
+$('#sRate').addEventListener('change',e=>{const n=num(e.target.value);if(n>0){db.rate=n;save()}renderList()});
+$('#hback').addEventListener('click',()=>show(view==='prev'?'edit':'list'));
+$('#bPrev').addEventListener('click',()=>show(view==='prev'?'edit':'prev'));
+$('#bDone').addEventListener('click',async()=>{
+  if(cur.status==='queued'){await obDel(cur.appId);cur.status='draft';touch();return}
+  if(cur.status!=='draft')return;
+  const c=calc(cur),miss=[];
+  if(!cur.name)miss.push('client name');if(!cur.email)miss.push('client email (the invoice will be saved but not emailed)');
+  if(!c.total)miss.push('total is $0.00');
+  const ok=await ask('Finish invoice #'+cur.n+'?',`To: ${cur.email||'(no email)'}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
+  if(!ok)return;
+  $('#bDone').disabled=true;$('#bDone').textContent='Making PDF…';
+  try{
+    const pdf=await makePdf();
+    const payload=invPayload(pdf.name);
+    await obPut({appId:cur.appId,key:'',inv:payload,pdf:pdf.b64,filename:pdf.name});
+    cur.status='queued';cur.fileName=pdf.name;touch();
+    show('list');flush();
+  }catch(e){$('#bDone').disabled=false;lastErr='Could not make the PDF: '+(e&&e.message||e);head();await ask('Something went wrong',lastErr,true)}
+});
+
+const fm=$('#fm');
+fm.addEventListener('submit',e=>e.preventDefault());
+fm.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.k){cur[t.dataset.k]=t.value}
+  else if(t.dataset.pf){const r=cur.parts[+t.dataset.pi];r[t.dataset.pf]=t.value;
+    if(t.dataset.pf==='q'&&r.u){r.a=String(Math.round(num(t.value)*r.u*100)/100);const ai=t.parentElement.querySelector('[data-pf=a]');if(ai)ai.value=r.a}
+    if(t.dataset.pf==='a')delete r.u}
+  tot();touch();
+});
+fm.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){const k=b.dataset.t;cur[k]=!cur[k];b.setAttribute('aria-pressed',cur[k])}
+  else if(b.dataset.mk){const m=b.closest('[data-m]').dataset.m,k=b.dataset.mk;cur[m][k]=!cur[m][k];b.setAttribute('aria-pressed',cur[m][k])}
+  else if(b.dataset.sk!=null){const s=b.closest('[data-s]').dataset.s,k=b.dataset.sk;cur[s]=cur[s]===k?'':k;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',cur[s]===x.dataset.sk))}
+  else if(b.dataset.rm!=null){cur.parts.splice(+b.dataset.rm,1);if(!cur.parts.length)cur.parts.push({q:'1',p:'',a:''});parts();tot()}
+  else if(b.id==='addPart'){cur.parts.push({q:'1',p:'',a:''});parts();$$('#parts [data-pf=p]').pop().focus()}
+  else return;
+  touch();
+});
+
+
+const PARTS=[["IPI Ignition Board 924","Jotul","222924",205,0],["PF Valve 30% Stepper 922","Jotul","222922",291,0],["PF Valve 972 50% Manual Turndown","Jotul","224972",290,0],["PF1 Receiver 928","Jotul","222928",175,0],["PF1 Remote 926","Jotul","222926",196,0],["PF2 Board 634","Jotul","157634",300,0],["PF2 Remote TMFSLA 495","Jotul","157495",185,0],["Piezo Ignitor 573","Jotul","3902573",36,0],["Pilot Assembly 471","Jotul","129471",165,0],["Regulator Tower LPG 202","Jotul","3907202",73,0],["Regulator Tower NG 205","Jotul","3907205",73,0],["Valve 159","Jotul","3902159",300,0],["Valve 160","Jotul","3902160",322,0],["Pilot Assembly 088","Kozy Heat","700-088",165,0],["Pilot Assembly 089","Kozy Heat","700-089",165,0],["Pilot Assembly 51-1","Kozy Heat","700-551-1",165,0],["Pilot Assembly 551","Kozy Heat","700-551",165,0],["Thermocouple 059","Kozy Heat","700-059",59,0],["Valve 053","Kozy Heat","700-053",385,0],["Valve 054","Kozy Heat","700-054",385,0],["AC Power Adaptor 721","Regency","946-721",101,0],["Battery Holder w 9V 027","Regency","911-027",39,0],["Blower 171","Regency","910-171",163,0],["Blower 215/P","Regency","910-215/P",187,0],["Cover Wall Mount 576","Regency","910-576",41,0],["Door Tool 042F","Regency","396-042F",37,0],["Electrode 030","Regency","910-030",59,0],["Fan 071/P","Regency","911-071/P",269,0],["Fan 331/P","Regency","910-331/P",175,0],["Fan Control Module GTMF 030","Regency","911-030",225,0],["Fan Motor 157/P","Regency","910-157/P",289,0],["Fan Speed Control 330","Regency","910-330",83,0],["Fan Speed Control 412","Regency","910-412",71,0],["HRI4E/HZI390 Mesh Screen 122","Regency","396-122",89,0],["IFC Board PF2 247","Regency","911-247",371,0],["Ignition Board (DFC) 012","Regency","911-012",167,0],["Mesh Burner Screen 122","Regency","396-122",89,0],["PF Valve 084","Regency","911-084",290,0],["PF1 Board POD 265","Regency","911-265",169,0],["Piezo Ignitor Push Button 190","Regency","910-190",37,0],["Pilot Assembly 006","Regency","911-006",165,0],["Pilot Assembly 034","Regency","910-034",165,0],["Pilot Assembly 035","Regency","910-035",165,0],["Pilot Assembly 038/P","Regency","910-038/P",165,0],["Pilot Assembly 039/P","Regency","910-039/P",165,0],["Pilot Assembly 048","Regency","910-048",223,0],["Pilot Assembly 106","Regency","911-106",197,0],["Pilot Assembly RS 014","Regency","910-014",175,0],["Pilot Hood 248","Regency","911-248",59,0],["Pilot Shield 064","Regency","316-064",59,0],["Pilot/Burner Cover 013","Regency","398-013",71,0],["Regulator 017","Regency","910-017",97,0],["Regulator 346","Regency","910-346",97,0],["Remote Control GTMF 592","Regency","910-592",163,0],["Remote GTMFL 175","Regency","911-175",169,0],["SIT Pilot Orifice 036","Regency","910-036",57,0],["SIT Valve 024","Regency","911-024",290,0],["Spark Generator Switch 074","Regency","910-074",59,0],["Thermocouple 386","Regency","910-386",61,0],["Thermodisc 343","Regency","910-343",63,0],["Tube 432","Regency","910-432",51,0],["Valve 024","Regency","911-024",290,0],["Valve 028","Regency","910-028",365,0],["Valve 478","Regency","910-478",290,0],["Wire Harness FCM Power 032","Regency","911-032",71,0],["Wire SIT Valve On/Off Switch 923","Regency","910-923",43,0],["Aux Battery Box 249","Valor","4002249S",45,0],["GV34 Receiver 6113","Valor","4006113",203,0],["MAX Remote 251","Valor","4002251",191,0],["PLUS Remote 910","Valor","4001910",179,0],["RCK200 Remote/Receiver Plus Kit","Valor","RCK200",498,0],["Receiver MAX 422","Valor","4002422",317,0],["Receiver PLUS 911","Valor","4001911",291,0],["Remote GV34","Valor","4000327",207,0],["Pilot Kit 222","Jotul","158222",165,0],["Stainless Pilot Kit 223","Jotul","158223",165,0],["Pilot Assembly 055","Kozy Heat","700-055",219,0],["Door Tool 009","Regency","706-009",179,0],["PF Electrode 038","Regency","911-038",73,0],["PF Manual Regulator 008","Regency","911-008",85,0],["PF Sensor 037","Regency","911-037",73,0],["PF1 Wire Harness Short","Regency","911-164",57,0],["Spark Generator Kit 073","Regency","910-073",89,0],["Remote 0327","Valor","4000327",207,0],["Battery Backup (D Cell)","HHT","SRV593-594",40,0],["Battery Box Only","","",40,0],["PF2 Battery Holder","Regency","911-337/P",113,0],["Pilot Assembly","","",165,0],["Pilot Assembly VC","","",215,0],["Pilot Hood","","",59,0],["Pilot Orifice","","",57,0],["Pilot Tube","","",40,0],["Remote (on/off)","","",175,0],["Remote (Thermostatic)","","",210,0],["Snap Disc","Regency","910-142",57,0],["Switch","","",20,0],["Switch (mini)","","",20,0],["Thermocouple","","",58,0],["Thermopile","Regency","910-341",97,0],["Thermostat","","",80,0],["Archgard Blower","Archgard","",265,0],["LP Regulator Tower 6.3-10\" 035","Archgard","",95,0],["SIT NG Regulator 034","Archgard","",95,0],["Valve 0043 1.7-3.5","Archgard","",385,0],["Pilot assembly Arch","Archgard","",180,0],["Enviro Pilot Assembly","Enviro","",180,0],["Battery Pack (Heat N Glo)","HHT","SRV593-594",40,0],["Pilot Assembly HHT 4 Way","HHT","",165,0],["SIT Valve 820","Jotul","",290,0],["Lennox Dexen Pilot Assembly","Lennox","SRV593-512",180,0],["Dexen 3V A/C Adaptor","HHT (Dexen)","SRV593-593",53,0],["Dexen Control Module 347","HHT (Dexen)","SRV593-592",180,0],["Dexen Control Module 592","HHT (Dexen)","SRV593-592",105,0],["Lennox/Superior Pilot Assembly L14","Lennox","",373,0],["Burner Screen 013","Regency","",71,0],["Fireglass 775","Regency","",152,0],["Gasket (ft) 225","Regency","",8,0],["Receiver GTM 228/P","Regency","911-338/P",211,0],["Rubber Grommet 536","Regency","",5,1],["Spill Switch 614","Regency","",45,1],["Spill Switch 615","Regency","910-615",45,0],["Wire Harness","Regency","",71,0],["A/C 7V Adaptor","Travis","",45,1],["Battery harness","Travis","",25,1],["Comfort Control Switch (Travis)","Travis","",50,1],["Fan Control Module Travis","Travis","",225,1],["Sit GS Manual Wire Harness","Travis","",35,1],["Snap Disc 120°","Travis","",30,1],["Travis Pilot Assembly","Travis","",165,0],["GV60 A/C Power","Valor","",70,1],["Wall Switch 522","Valor","",65,1]].map(([n,b,no,pr,np])=>({n,b,no,pr,np}));
+function renderPick(){
+  const q=$('#pq').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const L=PARTS.filter(x=>q.every(w=>(x.n+' '+x.b+' '+x.no).toLowerCase().includes(w)));
+  $('#pl').innerHTML=L.map(x=>`<button type="button" class="pi" data-pn="${esc(x.n)}"><span>${esc(x.n)}<small>${esc([x.b,x.no].filter(Boolean).join(' · '))}${x.np?' <span class="np">price not confirmed</span>':''}</small></span><b>$${x.pr}</b></button>`).join('')||'<p class="note">No match. Close and use "Part not on the list".</p>';
+}
+$('#pickPart').addEventListener('click',()=>{$('#pq').value='';renderPick();$('#pick').hidden=false;$('#pq').focus()});
+$('#pclose').addEventListener('click',()=>$('#pick').hidden=true);
+$('#pq').addEventListener('input',renderPick);
+$('#pl').addEventListener('click',e=>{const b=e.target.closest('[data-pn]');if(!b)return;const x=PARTS.find(p=>p.n===b.dataset.pn);
+  const empty=cur.parts.findIndex(p=>!p.p&&!p.a);const row={q:'1',p:x.n,a:String(x.pr),u:x.pr};
+  if(empty>=0)cur.parts[empty]=row;else cur.parts.push(row);
+  parts();tot();touch();$('#pick').hidden=true});
+
+// ---------- dialogs ----------
+function ask(title,body,okOnly){return new Promise(res=>{$('#mT').textContent=title;$('#mB').textContent=body;$('#mNo').hidden=!!okOnly;$('#mYes').textContent=okOnly?'OK':'Send';$('#modal').hidden=false;
+  const done=v=>{$('#modal').hidden=true;$('#mYes').onclick=$('#mNo').onclick=null;res(v)};$('#mYes').onclick=()=>done(true);$('#mNo').onclick=()=>done(false)})}
+
+// ---------- PDF ----------
+const fileName=v=>{const[y,m,d]=v.date.split('-');const nm=(v.name||'No name').replace(/\s*\([^)]*\)/g,'').replace(/[\\\/:*?"<>|#&]/g,'').replace(/\s+/g,' ').trim();
+  return`${v.n} ${m}.${d}.${y.slice(2)} ${nm}${v.rental&&v.street?' - Rental - '+v.street.replace(/[\\\/:*?"<>|#&]/g,''):''}.pdf`};
+async function makePdf(){
+  renderSheet();
+  const host=$('#pdfhost'),sh=$('#pdfsheet');sh.innerHTML=$('#sheet').innerHTML;host.style.display='block';
+  try{
+    const cv=await html2canvas(sh,{scale:2,backgroundColor:'#ffffff',logging:false});
+    const doc=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'});
+    const W=792,H=612,m=22,r=Math.min((W-2*m)/cv.width,(H-2*m)/cv.height),w=cv.width*r,h=cv.height*r;
+    doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',(W-w)/2,(H-h)/2,w,h);
+    return{name:fileName(cur),b64:doc.output('datauristring').split(',')[1]};
+  }finally{host.style.display='none';sh.innerHTML=''}
+}
+function invPayload(fname){
+  const v=cur,c=calc(v),P=v.pay;
+  const paidBy=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]).join(', ');
+  return Object.assign(JSON.parse(JSON.stringify(v)),{total:Math.round(c.total*100)/100,paidBy,dateUS:usDate(v.date),fileName:fname});
+}
+
+// ---------- outbox (kept on the phone until sent) ----------
+let _idb;
+function idb(){return _idb||(_idb=new Promise((res,rej)=>{const r=indexedDB.open('ccs-outbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'appId'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function obTx(mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('q',mode),st=t.objectStore('q'),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+const obPut=x=>obTx('readwrite',s=>s.put(x)),obDel=id=>obTx('readwrite',s=>s.delete(id)),obAll=()=>obTx('readonly',s=>s.getAll());
+
+let flushing=false;
+async function flush(){
+  if(flushing||!navigator.onLine||!appKey||!CFG.apiUrl)return;flushing=true;
+  try{
+    const items=await obAll();
+    for(const it of items){
+      const v=db.inv.find(x=>x.appId===it.appId);
+      let r;
+      try{
+        const res=await fetch(CFG.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'submit',key:appKey,inv:it.inv,pdf:it.pdf,filename:it.filename})});
+        r=await res.json();
+      }catch(e){break} // no connection after all: try again later
+      if(r&&r.ok){
+        await obDel(it.appId);
+        if(v){v.status='sent';v.sentAt=Date.now();v.sentTo=r.to||'';v.test=!!r.test;v.driveFile=r.fileName;v.note=r.note||''}
+        jobsCache.test=!!r.test;lastErr=r.note||'';
+      }else{lastErr=r&&r.error==='bad_key'?'The app code is wrong. Check Settings.':'An invoice could not be sent ('+(r&&r.error||'unknown')+'). It will try again.';break}
+    }
+  }finally{flushing=false;save();if(view==='list')renderList();else head();banner()}
+}
+
+// ---------- jobs from the calendar ----------
+async function refreshJobs(manual){
+  if(!CFG.apiUrl){lastErr='App is not connected yet (no server address).';banner();return}
+  if(!appKey||!navigator.onLine){banner();return}
+  if(manual)$('#jUpd').textContent='Updating…';
+  try{
+    const u=CFG.apiUrl+'?action=jobs&key='+encodeURIComponent(appKey)+'&from='+addDays(today(),-14)+'&days=22';
+    const r=await (await fetch(u)).json();
+    if(!r.ok){lastErr=r.error==='bad_key'?'The app code is wrong. Check Settings.':'Could not load jobs ('+r.error+').';banner();return}
+    jobsCache={at:Date.now(),jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
+    try{localStorage.setItem(JK,JSON.stringify(jobsCache))}catch(e){}
+    JOBS=jobsCache.jobs.map(parse);lastErr='';
+  }catch(e){if(manual)lastErr='Could not reach the server. Try again with better signal.'}
+  if(view==='list')renderList();else banner();
+}
+
+$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;SELDAY=b.dataset.day;renderJobs()});
+$('#refresh').addEventListener('click',()=>refreshJobs(true));
+$('#sKey').addEventListener('change',e=>{appKey=e.target.value.trim().toUpperCase();e.target.value=appKey;try{localStorage.setItem(CK,appKey)}catch(x){}lastErr='';refreshJobs(true);flush()});
+addEventListener('online',()=>{banner();refreshJobs();flush()});
+addEventListener('offline',banner);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();if(Date.now()-jobsCache.at>3600e3)refreshJobs()}});
+setInterval(()=>{if(navigator.onLine)flush()},30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+show('list');
+$('#sKey').value=appKey;
+refreshJobs();flush();
+}
+</script>
+</body>
+</html>
