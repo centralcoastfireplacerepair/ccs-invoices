@@ -330,7 +330,7 @@ function parse(ev){
   const loc=(ev.location||'').replace(/,\s*USA$/,'');const ci=loc.indexOf(',');
   const notes=t.replace(/📁 Invoice Folder:[^\n]*\n*/,'').replace(phone,'').replace(new RegExp(email.replace(/[.+]/g,'\\$&'),'i'),'').replace(/🏠/g,'').replace(/^[ \t]*invoice[ \t]*:.*$/gim,'').replace(/^\s+|\s+$/g,'').replace(/\n{3,}/g,'\n\n');
   const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
-  return{forInv,pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
+  return{travel:/\u2708/.test(ev.summary||''),forInv,pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
 }
 const START=CFG.startDate||'';
 const live=j=>!START||j.day>=START;
@@ -375,7 +375,7 @@ function renderAppt(){
   $('#appt').innerHTML=j?`<div class="appt">${j.forInv?`<b>On the invoice</b><p>${esc(j.forInv)}</p><br>`:''}<b>${j.forInv?'FYI for Nic (not on the invoice)':'From the appointment'}</b>${j.lock?` · 🔒 ${esc(j.lock)}`:''}<p>${esc(j.notes)}</p>${j.folder?`<p><a href="${esc(j.folder)}">Open past invoices folder</a></p>`:''}</div>`:'';
 }
 function fromJob(j){
-  const v=blank();Object.assign(v,{problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
+  const v=blank();Object.assign(v,{adj:j.travel?[{title:'Travel fee',a:String(CFG.travelFee||25),t:'c',auto:'travel'}]:[],problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
   return v;
 }
 
