@@ -113,6 +113,7 @@ legend+*{clear:both}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .chip{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:8px}
 .chip::before{content:"";width:18px;height:18px;border:2px solid currentColor;border-radius:4px;flex:none}
+.chip.addc::before{content:none}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip[aria-pressed=true]::before{content:"✓";display:grid;place-items:center;font-size:13px;font-weight:700}
 .flag{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);margin-bottom:8px;text-align:start}
@@ -129,6 +130,10 @@ legend+*{clear:both}
 #thumbs div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
 #thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 #thumbs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:18px}
+.adj{background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.adj .r{display:grid;grid-template-columns:minmax(0,1fr) 110px 40px;gap:6px;align-items:center}
+.adj input{width:100%;font-size:16px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 8px;min-height:46px}
+.adj .chips{margin:8px 0 0}
 .add{min-height:44px;border:1.5px dashed var(--line);background:none;border-radius:10px;width:100%}
 .tot{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:16px;margin-top:8px}
 .tot b{font-family:"Space Grotesk",sans-serif}
@@ -197,6 +202,16 @@ legend+*{clear:both}
     <div class="tot" id="tot"></div>
   </fieldset>
 
+  <fieldset><legend>Other charges and discounts</legend>
+    <p class="note" style="margin-top:0">Not taxed. Discounts come off the total.</p>
+    <div id="adj"></div>
+    <div class="chips">
+      <button type="button" class="chip addc" data-addadj="disc">+ Summer discount</button>
+      <button type="button" class="chip addc" data-addadj="prev">+ Previous balance</button>
+      <button type="button" class="chip addc" data-addadj="other">+ Other line</button>
+    </div>
+  </fieldset>
+
   <fieldset><legend>Payment</legend>
     <div class="chips" data-m="pay" data-o="check:Check,cash:Cash,visa:Visa,mc:Mastercard,amex:AmEx,disc:Discover"></div>
     <p class="note">Card payments still go through Tap to Pay; check the card type here.</p>
@@ -221,6 +236,7 @@ legend+*{clear:both}
 .lb{font-size:10px;color:#444;display:block}
 .hw{font:500 15px "Space Grotesk",Arial,sans-serif}
 .ctr{text-align:center}
+.ln{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ln .hw{white-space:nowrap}
 .shade{background:#e6e6e6;font-weight:600;text-align:center}
 .bx{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
 .bx::before{content:"";width:11px;height:11px;border:1.3px solid #111;display:inline-block;font-size:10px;line-height:11px;text-align:center}
@@ -362,7 +378,8 @@ function calc(v){
   const parts=v.parts.reduce((a,p)=>a+num(p.a),0);
   const tax=Math.round(parts*num(v.tax))/100;
   const labor=num(v.hrs)*num(v.rate);
-  return{parts,tax,labor,pt:parts+tax,total:labor+parts+tax};
+  const adj=(v.adj||[]).reduce((a,x)=>a+(x.t==='d'?-1:1)*num(x.a),0);
+  return{parts,tax,labor,adj,pt:parts+tax,total:labor+parts+tax+adj};
 }
 
 function show(v){
@@ -399,14 +416,18 @@ function fill(){
   $$('#fm [data-t]').forEach(b=>b.setAttribute('aria-pressed',!!cur[b.dataset.t]));
   $$('#fm [data-m]').forEach(c=>{const m=c.dataset.m;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-mk="${k}" aria-pressed="${!!cur[m][k]}">${l}</button>`).join('')});
   $$('#fm [data-s]').forEach(c=>{const s=c.dataset.s;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-sk="${esc(k)}" aria-pressed="${cur[s]===k}">${l}</button>`).join('')});
-  parts();tot();renderAppt();renderThumbs();
+  parts();adjs();tot();renderAppt();renderThumbs();
 }
 function parts(){
   $('#parts').innerHTML=cur.parts.map((p,i)=>`<div class="part"><input data-pi="${i}" data-pf="q" inputmode="decimal" value="${esc(p.q)}" aria-label="Quantity"><input data-pi="${i}" data-pf="p" value="${esc(p.p)}" aria-label="Part"><input data-pi="${i}" data-pf="a" inputmode="decimal" value="${esc(p.a)}" aria-label="Amount"><button type="button" class="rm" data-rm="${i}" aria-label="Remove part">×</button></div>`).join('');
 }
+function adjs(){
+  cur.adj=cur.adj||[];
+  $('#adj').innerHTML=cur.adj.map((x,i)=>`<div class="adj"><div class="r"><input data-ai="${i}" data-af="title" value="${esc(x.title)}" placeholder="Title" aria-label="Line title"><input data-ai="${i}" data-af="a" inputmode="decimal" value="${esc(x.a)}" placeholder="$0.00" aria-label="Amount"><button type="button" class="rm" data-rmadj="${i}" aria-label="Remove line">×</button></div><div class="chips"><button type="button" class="chip" data-at="${i}" data-tv="c" aria-pressed="${x.t!=='d'}">Charge (+)</button><button type="button" class="chip" data-at="${i}" data-tv="d" aria-pressed="${x.t==='d'}">Discount (−)</button></div></div>`).join('');
+}
 function tot(){
   const c=calc(cur);
-  $('#tot').innerHTML=`<span>Labor ${num(cur.hrs)} hrs @ $${money(num(cur.rate))}/hr</span><b>$${money(c.labor)}</b><span>Parts</span><b>$${money(c.parts)}</b><span>Tax ${num(cur.tax)}% (on parts)</span><b>$${money(c.tax)}</b><span class="T">Total</span><span class="T">$${money(c.total)}</span>`;
+  $('#tot').innerHTML=`<span>Labor ${num(cur.hrs)} hrs @ $${money(num(cur.rate))}/hr</span><b>$${money(c.labor)}</b><span>Parts</span><b>$${money(c.parts)}</b><span>Tax ${num(cur.tax)}% (on parts)</span><b>$${money(c.tax)}</b>${(cur.adj||[]).filter(x=>num(x.a)).map(x=>`<span>${esc(x.title||(x.t==='d'?'Discount':'Charge'))}</span><b>${x.t==='d'?'−':''}$${money(num(x.a))}</b>`).join('')}<span class="T">Total</span><span class="T">$${money(c.total)}</span>`;
 }
 function lockUI(){
   const locked=cur&&cur.status!=='draft';
@@ -451,7 +472,8 @@ function renderSheet(){
      <div class="c shade">Total summary</div>
      <div class="c"><span class="hw">${num(v.hrs)||''}</span> HRS @ $${money(num(v.rate))}/hr = <span class="hw">${c.labor?money(c.labor):''}</span></div>
      <div class="c">Parts total (incl. tax) <span class="hw" style="float:right">${c.pt?money(c.pt):''}</span></div>
-     <div class="c"><b>TOTAL</b> <span class="hw" style="float:right">${money(c.total)}</span></div>
+     ${(v.adj||[]).filter(x=>num(x.a)).map(x=>`<div class="c ln"><span>${esc(x.title||(x.t==='d'?'Discount':'Charge'))}</span><span class="hw">${x.t==='d'?'−':''}${money(num(x.a))}</span></div>`).join('')}
+     <div class="c ln"><b>TOTAL</b><span class="hw">${money(c.total)}</span></div>
      <div class="c shade">DUE ON RECEIPT</div>
      <div class="c">${bx(v.summer,'Summer reminder')}</div>
     </div>
@@ -526,6 +548,7 @@ fm.addEventListener('submit',e=>e.preventDefault());
 fm.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.k){cur[t.dataset.k]=t.value}
+  else if(t.dataset.af){cur.adj[+t.dataset.ai][t.dataset.af]=t.value}
   else if(t.dataset.pf){const r=cur.parts[+t.dataset.pi];r[t.dataset.pf]=t.value;
     if(t.dataset.pf==='q'&&r.u){r.a=String(Math.round(num(t.value)*r.u*100)/100);const ai=t.parentElement.querySelector('[data-pf=a]');if(ai)ai.value=r.a}
     if(t.dataset.pf==='a')delete r.u}
@@ -537,6 +560,9 @@ fm.addEventListener('click',e=>{
   else if(b.dataset.mk){const m=b.closest('[data-m]').dataset.m,k=b.dataset.mk;cur[m][k]=!cur[m][k];b.setAttribute('aria-pressed',cur[m][k])}
   else if(b.dataset.sk!=null){const s=b.closest('[data-s]').dataset.s,k=b.dataset.sk;cur[s]=cur[s]===k?'':k;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',cur[s]===x.dataset.sk))}
   else if(b.dataset.rm!=null){cur.parts.splice(+b.dataset.rm,1);if(!cur.parts.length)cur.parts.push({q:'1',p:'',a:''});parts();tot()}
+  else if(b.dataset.addadj){cur.adj=cur.adj||[];const k=b.dataset.addadj;cur.adj.push(k==='disc'?{title:'Summer discount',a:'',t:'d'}:k==='prev'?{title:'Previous balance (invoice #)',a:'',t:'c'}:{title:'',a:'',t:'c'});adjs();tot();const ins=$$('#adj [data-af=a]');(k==='other'?$$('#adj [data-af=title]').pop():ins.pop()).focus()}
+  else if(b.dataset.rmadj!=null){cur.adj.splice(+b.dataset.rmadj,1);adjs();tot()}
+  else if(b.dataset.at!=null){cur.adj[+b.dataset.at].t=b.dataset.tv;adjs();tot()}
   else if(b.id==='addPart'){cur.parts.push({q:'1',p:'',a:''});parts();$$('#parts [data-pf=p]').pop().focus()}
   else return;
   touch();
