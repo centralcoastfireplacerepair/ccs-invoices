@@ -125,6 +125,10 @@ legend+*{clear:both}
 .part{display:grid;grid-template-columns:56px minmax(0,1fr) 96px 40px;gap:6px;align-items:end;margin-bottom:6px}
 .part input{width:100%;font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 8px;min-height:46px}
 .part .rm{min-height:46px;border:0;background:none;font-size:22px;color:var(--mut)}
+#thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+#thumbs div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+#thumbs button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:18px}
 .add{min-height:44px;border:1.5px dashed var(--line);background:none;border-radius:10px;width:100%}
 .tot{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:16px;margin-top:8px}
 .tot b{font-family:"Space Grotesk",sans-serif}
@@ -176,6 +180,12 @@ legend+*{clear:both}
     <label class="f">Return estimate<input data-k="retEst"></label>
     <button type="button" class="flag r" data-t="summer"><i></i><span>Summer reminder</span></button>
     <button type="button" class="flag x" data-t="nonop"><i></i><span>Unit is non-operational, do not use fireplace</span></button>
+  </fieldset>
+
+  <fieldset><legend>Photos</legend>
+    <p class="note" style="margin-top:0">Added as extra pages after the invoice in the PDF the owner gets. Up to 10.</p>
+    <div id="thumbs"></div>
+    <label class="big" style="display:grid;place-items:center;min-height:52px;font-size:17px;cursor:pointer">+ Add photos<input type="file" id="phIn" accept="image/*" multiple hidden></label>
   </fieldset>
 
   <fieldset><legend>Parts and labor</legend>
@@ -383,7 +393,7 @@ function fill(){
   $$('#fm [data-t]').forEach(b=>b.setAttribute('aria-pressed',!!cur[b.dataset.t]));
   $$('#fm [data-m]').forEach(c=>{const m=c.dataset.m;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-mk="${k}" aria-pressed="${!!cur[m][k]}">${l}</button>`).join('')});
   $$('#fm [data-s]').forEach(c=>{const s=c.dataset.s;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-sk="${esc(k)}" aria-pressed="${cur[s]===k}">${l}</button>`).join('')});
-  parts();tot();renderAppt();
+  parts();tot();renderAppt();renderThumbs();
 }
 function parts(){
   $('#parts').innerHTML=cur.parts.map((p,i)=>`<div class="part"><input data-pi="${i}" data-pf="q" inputmode="decimal" value="${esc(p.q)}" aria-label="Quantity"><input data-pi="${i}" data-pf="p" value="${esc(p.p)}" aria-label="Part"><input data-pi="${i}" data-pf="a" inputmode="decimal" value="${esc(p.a)}" aria-label="Amount"><button type="button" class="rm" data-rm="${i}" aria-label="Remove part">×</button></div>`).join('');
@@ -413,7 +423,7 @@ function renderMail(){
 function renderSheet(){
   renderMail();
   const fl=[cur.green&&'🟢 follow up',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
-  $('#intern').textContent=fl.length?'Office only, not on the client copy: '+fl.join(', ')+'.':'';
+  $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
   const v=cur,c=calc(v),T=v.type,P=v.pay;
   const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
   const work=(v.work||'').trim();
@@ -548,6 +558,19 @@ function ask(title,body,okOnly){return new Promise(res=>{$('#mT').textContent=ti
 // ---------- PDF ----------
 const fileName=v=>{const[y,m,d]=v.date.split('-');const nm=(v.name||'No name').replace(/\s*\([^)]*\)/g,'').replace(/[\\\/:*?"<>|#&]/g,'').replace(/\s+/g,' ').trim();
   return`${v.n} ${m}.${d}.${y.slice(2)} ${nm}${v.rental&&v.street?' - Rental - '+v.street.replace(/[\\\/:*?"<>|#&]/g,''):''}.pdf`};
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=1600,r=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res({d:c.toDataURL('image/jpeg',0.72),w:c.width,h:c.height})};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Could not read that photo'))};im.src=u})}
+async function renderThumbs(){
+  const list=cur?await phGet(cur.appId):[],locked=cur&&cur.status!=='draft';
+  $('#thumbs').innerHTML=list.map((p,i)=>`<div><img src="${p.d}" alt="Photo ${i+1}">${locked?'':`<button type="button" data-ph="${i}" aria-label="Remove photo">×</button>`}</div>`).join('');
+  cur.photoCount=list.length;
+}
+$('#phIn').addEventListener('change',async e=>{
+  if(!cur||cur.status!=='draft')return;const files=[...e.target.files];e.target.value='';
+  let list=await phGet(cur.appId);
+  for(const f of files){if(list.length>=10){await ask('Photo limit','Up to 10 photos per invoice.',true);break}try{list.push(await shrink(f))}catch(x){await ask('Photo problem',String(x.message||x),true)}}
+  await phSet(cur.appId,list);renderThumbs();touch();
+});
+$('#thumbs').addEventListener('click',async e=>{const b=e.target.closest('[data-ph]');if(!b||cur.status!=='draft')return;const list=await phGet(cur.appId);list.splice(+b.dataset.ph,1);await phSet(cur.appId,list);renderThumbs();touch()});
 async function makePdf(){
   renderSheet();
   const host=$('#pdfhost'),sh=$('#pdfsheet');sh.innerHTML=$('#sheet').innerHTML;host.style.display='block';
@@ -556,6 +579,13 @@ async function makePdf(){
     const doc=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'});
     const W=792,H=612,m=22,r=Math.min((W-2*m)/cv.width,(H-2*m)/cv.height),w=cv.width*r,h=cv.height*r;
     doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',(W-w)/2,(H-h)/2,w,h);
+    const ph=await phGet(cur.appId);
+    ph.forEach((p,i)=>{
+      const land=p.w>=p.h,PW=land?792:612,PH=land?612:792;doc.addPage('letter',land?'landscape':'portrait');
+      const top=40,mm=24,rr=Math.min((PW-2*mm)/p.w,(PH-top-mm)/p.h),iw=p.w*rr,ih=p.h*rr;
+      doc.setFontSize(10);doc.text(`Invoice #${cur.n}  ·  Photo ${i+1} of ${ph.length}  ·  ${cur.street||''}`,mm,26);
+      doc.addImage(p.d,'JPEG',(PW-iw)/2,top+(PH-top-mm-ih)/2,iw,ih);
+    });
     return{name:fileName(cur),b64:doc.output('datauristring').split(',')[1]};
   }finally{host.style.display='none';sh.innerHTML=''}
 }
@@ -567,8 +597,9 @@ function invPayload(fname){
 
 // ---------- outbox (kept on the phone until sent) ----------
 let _idb;
-function idb(){return _idb||(_idb=new Promise((res,rej)=>{const r=indexedDB.open('ccs-outbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'appId'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
-async function obTx(mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('q',mode),st=t.objectStore('q'),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+function idb(){return _idb||(_idb=new Promise((res,rej)=>{const r=indexedDB.open('ccs-outbox',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('q'))d.createObjectStore('q',{keyPath:'appId'});if(!d.objectStoreNames.contains('ph'))d.createObjectStore('ph',{keyPath:'appId'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function obTx(mode,fn,store='q'){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),st=t.objectStore(store),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+const phGet=async id=>((await obTx('readonly',s=>s.get(id),'ph'))||{list:[]}).list,phSet=(id,list)=>obTx('readwrite',s=>s.put({appId:id,list}),'ph'),phDel=id=>obTx('readwrite',s=>s.delete(id),'ph');
 const obPut=x=>obTx('readwrite',s=>s.put(x)),obDel=id=>obTx('readwrite',s=>s.delete(id)),obAll=()=>obTx('readonly',s=>s.getAll());
 
 let flushing=false;
@@ -584,7 +615,7 @@ async function flush(){
         r=await res.json();
       }catch(e){break} // no connection after all: try again later
       if(r&&r.ok){
-        await obDel(it.appId);
+        await obDel(it.appId);phDel(it.appId).catch(()=>{});
         if(v){v.status='sent';v.sentAt=Date.now();v.sentTo=r.to||'';v.test=!!r.test;v.driveFile=r.fileName;v.note=r.note||''}
         jobsCache.test=!!r.test;lastErr=r.note||'';
       }else{lastErr=r&&r.error==='bad_key'?'The app code is wrong. Check Settings.':'An invoice could not be sent ('+(r&&r.error||'unknown')+'). It will try again.';break}
