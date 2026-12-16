@@ -323,7 +323,7 @@ function parse(ev){
   let title=ev.summary.replace(/^[^\dA-Za-z]*/,'').replace(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*-\s*/,'');
   const lock=(title.match(/🔒\s*(\w+)/)||[])[1]||'';
   const rental=/🏠/.test(t)||/rental/i.test(title);
-  const name=title.replace(/\[[^\]]*\]/g,'').replace(/🔒\s*\w+/,'').replace(/\s*-?\s*\(?rental\)?/ig,'').replace(/\s+/g,' ').trim();
+  const name=title.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').replace(/\[[^\]]*\]/g,'').replace(/🔒\s*\w+/,'').replace(/\s*-?\s*\(?rental\)?/ig,'').replace(/\s+/g,' ').trim();
   const loc=(ev.location||'').replace(/,\s*USA$/,'');const ci=loc.indexOf(',');
   const notes=t.replace(/📁 Invoice Folder:[^\n]*\n*/,'').replace(phone,'').replace(new RegExp(email.replace(/[.+]/g,'\\$&'),'i'),'').replace(/🏠/g,'').replace(/^\s+|\s+$/g,'').replace(/\n{3,}/g,'\n\n');
   const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
@@ -526,7 +526,10 @@ $('#sRate').addEventListener('change',e=>{const n=num(e.target.value);if(n>0){db
 $('#hback').addEventListener('click',()=>show(view==='prev'?'edit':'list'));
 $('#bPrev').addEventListener('click',()=>show(view==='prev'?'edit':'prev'));
 $('#bDone').addEventListener('click',async()=>{
-  if(cur.status==='queued'){await obDel(cur.appId);cur.status='draft';touch();return}
+  if(cur.status==='queued'){
+    if(navigator.onLine){flush();await new Promise(r=>setTimeout(r,1500));if(cur.status!=='queued')return}
+    if(!await ask('Take it back?','This invoice may already be on its way. Only take it back if you need to change something. If it already went out, sending it again will NOT email the client twice.'))return;
+    await obDel(cur.appId);cur.status='draft';touch();return}
   if(cur.status!=='draft')return;
   const c=calc(cur),miss=[];
   if(!cur.name)miss.push('client name');if(!cur.email)miss.push('client email (the invoice will be saved but not emailed)');
@@ -637,16 +640,18 @@ async function obTx(mode,fn,store='q'){const d=await idb();return new Promise((r
 const phGet=async id=>((await obTx('readonly',s=>s.get(id),'ph'))||{list:[]}).list,phSet=(id,list)=>obTx('readwrite',s=>s.put({appId:id,list}),'ph'),phDel=id=>obTx('readwrite',s=>s.delete(id),'ph');
 const obPut=x=>obTx('readwrite',s=>s.put(x)),obDel=id=>obTx('readwrite',s=>s.delete(id)),obAll=()=>obTx('readonly',s=>s.getAll());
 
-let flushing=false;
+let flushing=false,flushAt=0;
 async function flush(){
-  if(flushing||!navigator.onLine||!appKey||!CFG.apiUrl)return;flushing=true;
+  if(flushing&&Date.now()-flushAt<120000)return;
+  if(!navigator.onLine||!appKey||!CFG.apiUrl)return;flushing=true;flushAt=Date.now();
   try{
     const items=await obAll();
     for(const it of items){
       const v=db.inv.find(x=>x.appId===it.appId);
       let r;
       try{
-        const res=await fetch(CFG.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'submit',key:appKey,inv:it.inv,pdf:it.pdf,filename:it.filename})});
+        const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),90000);
+        const res=await fetch(CFG.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'submit',key:appKey,inv:it.inv,pdf:it.pdf,filename:it.filename}),signal:ac.signal});clearTimeout(tm);
         r=await res.json();
       }catch(e){break} // no connection after all: try again later
       if(r&&r.ok){
