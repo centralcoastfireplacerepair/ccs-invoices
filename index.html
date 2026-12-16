@@ -184,6 +184,7 @@ legend+*{clear:both}
     <label class="f">Problem as described by customer<textarea data-k="problem"></textarea></label>
     <label class="f">Description of work<textarea data-k="work"></textarea></label>
     <label class="f">Return estimate<input data-k="retEst"></label>
+    <button type="button" class="flag r" data-t="gasket"><i></i><span>Gasket replaced<small>Adds the gasket curing instructions to the PDF and the email</small></span></button>
     <button type="button" class="flag r" data-t="summer"><i></i><span>Summer reminder</span></button>
     <button type="button" class="flag x" data-t="nonop"><i></i><span>Unit is non-operational, do not use fireplace</span></button>
   </fieldset>
@@ -438,11 +439,13 @@ function lockUI(){
 function touch(){cur.updated=Date.now();save();head()}
 
 const bx=(on,l)=>`<span class="bx ${on?'on':''}">${l}</span>`;
+const GASKET=["A gasket was replaced on your fireplace today. This requires that the gasket is cured.", "To cure the gasket, please burn the fireplace for 6 hours continuously on HIGH.", "During the curing process, the new gasket may smoke. Remove all people and pets from the room during the curing process.", "Open doors and windows to allow proper ventilation."];
 const REVIEW_URL='https://g.page/r/CdGlErCkRonqEBE/review';
 function renderMail(){
   const v=cur,c=calc(v),P=v.pay,pm=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]);
   const lines=[`To: ${v.email||'(no email on file)'}`,`Subject: Invoice #${v.n} from Central Coast Fireplace Repair`,'',`Hi ${v.pref||v.name||''},`,'','Your service invoice is attached.','',`Invoice #${v.n}`,`Total: $${money(c.total)}`];
   if(pm.length)lines.push('Paid by '+pm.join(', '));
+  if(v.gasket)lines.push('','Gasket Curing Instructions',...GASKET);
   lines.push('','If you have any questions, reply to this email or text us at 831-515-2450.');
   if(v.review)lines.push('',"If you were happy with your service, we'd really appreciate a Google review:",REVIEW_URL||'(review link goes here)');
   lines.push('','Thank you,','Central Coast Fireplace Repair','PO Box 1782, Watsonville, CA 95077');
@@ -451,7 +454,7 @@ function renderMail(){
 function renderSheet(){
   renderMail();
   const fl=[cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
-  $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
+  $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.gasket?'The PDF also gets a gasket curing instructions page. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
   const v=cur,c=calc(v),T=v.type,P=v.pay;
   const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
   const work=(v.work||'').trim();
@@ -618,6 +621,14 @@ async function makePdf(){
     const doc=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'});
     const W=792,H=612,m=22,r=Math.min((W-2*m)/cv.width,(H-2*m)/cv.height),w=cv.width*r,h=cv.height*r;
     doc.addImage(cv.toDataURL('image/jpeg',0.85),'JPEG',(W-w)/2,(H-h)/2,w,h);
+    if(cur.gasket){
+      doc.addPage('letter','portrait');const L=60;let y=90;
+      doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('Gasket Curing Instructions',L,y);y+=28;
+      doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(`Invoice #${cur.n}  ·  ${usDate(cur.date)}  ·  ${(cur.name||'').trim()}  ·  ${cur.street||''}`,L,y);y+=34;
+      doc.setFontSize(13);
+      GASKET.forEach(t=>{const ls=doc.splitTextToSize(t,612-2*L);doc.text(ls,L,y);y+=ls.length*18+14});
+      y+=20;doc.setFontSize(10);doc.text('Central Coast Fireplace Repair  ·  PO Box 1782, Watsonville, CA 95077  ·  Text 831-515-2450',L,y);
+    }
     const ph=await phGet(cur.appId);
     ph.forEach((p,i)=>{
       const land=p.w>=p.h,PW=land?792:612,PH=land?612:792;doc.addPage('letter',land?'landscape':'portrait');
@@ -631,7 +642,7 @@ async function makePdf(){
 function invPayload(fname){
   const v=cur,c=calc(v),P=v.pay;
   const paidBy=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]).join(', ');
-  return Object.assign(JSON.parse(JSON.stringify(v)),{total:Math.round(c.total*100)/100,paidBy,dateUS:usDate(v.date),fileName:fname});
+  return Object.assign(JSON.parse(JSON.stringify(v)),{emailNotes:v.gasket?[['Gasket Curing Instructions',...GASKET].join('\n')]:[],total:Math.round(c.total*100)/100,paidBy,dateUS:usDate(v.date),fileName:fname});
 }
 
 // ---------- outbox (kept on the phone until sent) ----------
