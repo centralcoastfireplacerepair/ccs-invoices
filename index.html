@@ -155,6 +155,7 @@ legend+*{clear:both}
     <label class="f">City, state, zip<input data-k="city"></label>
     <button type="button" class="flag r" data-t="rental"><i></i><span>Rental</span></button>
     <button type="button" class="flag g" data-t="green"><i></i><span>Follow up (green dot)<small>Work to quote or schedule</small></span></button>
+    <button type="button" class="flag x" data-t="red"><i></i><span>Gas line must be fixed (red dot)<small>Office only. Taci won't schedule until the client confirms the repair</small></span></button>
     <button type="button" class="flag b" data-t="blue"><i></i><span>Remote reminder (blue dot)<small>RCK-K / RCK-I · goes on the reminder calendar 6 months out</small></span></button>
   </fieldset>
 
@@ -449,7 +450,7 @@ function renderMail(){
 }
 function renderSheet(){
   renderMail();
-  const fl=[cur.green&&'🟢 follow up',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
+  const fl=[cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
   $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
   const v=cur,c=calc(v),T=v.type,P=v.pay;
   const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
@@ -687,6 +688,12 @@ addEventListener('offline',banner);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();if(Date.now()-jobsCache.at>3600e3)refreshJobs()}});
 setInterval(()=>{if(navigator.onLine)flush()},30000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+(async()=>{try{const R=CFG.reset;if(R&&localStorage.getItem('ccs-reset')!==R.id){
+  db.inv=[];db.next=R.next;save();
+  for(const it of await obAll())await obDel(it.appId);
+  await obTx('readwrite',s=>s.clear(),'ph');
+  localStorage.setItem('ccs-reset',R.id);renderList();
+}}catch(e){}})();
 show('list');
 $('#sKey').value=appKey;
 refreshJobs();flush();
