@@ -203,7 +203,7 @@ legend+*{clear:both}
   </fieldset>
 
   <fieldset><legend>Other charges and discounts</legend>
-    <p class="note" style="margin-top:0">Not taxed. Discounts come off the total.</p>
+    <p class="note" style="margin-top:0">Not taxed. Summer discount is $20 off labor.</p>
     <div id="adj"></div>
     <div class="chips">
       <button type="button" class="chip addc" data-addadj="disc">+ Summer discount</button>
@@ -560,7 +560,7 @@ fm.addEventListener('click',e=>{
   else if(b.dataset.mk){const m=b.closest('[data-m]').dataset.m,k=b.dataset.mk;cur[m][k]=!cur[m][k];b.setAttribute('aria-pressed',cur[m][k])}
   else if(b.dataset.sk!=null){const s=b.closest('[data-s]').dataset.s,k=b.dataset.sk;cur[s]=cur[s]===k?'':k;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',cur[s]===x.dataset.sk))}
   else if(b.dataset.rm!=null){cur.parts.splice(+b.dataset.rm,1);if(!cur.parts.length)cur.parts.push({q:'1',p:'',a:''});parts();tot()}
-  else if(b.dataset.addadj){cur.adj=cur.adj||[];const k=b.dataset.addadj;cur.adj.push(k==='disc'?{title:'Summer discount',a:'',t:'d'}:k==='prev'?{title:'Previous balance (invoice #)',a:'',t:'c'}:{title:'',a:'',t:'c'});adjs();tot();const ins=$$('#adj [data-af=a]');(k==='other'?$$('#adj [data-af=title]').pop():ins.pop()).focus()}
+  else if(b.dataset.addadj){cur.adj=cur.adj||[];const k=b.dataset.addadj;cur.adj.push(k==='disc'?{title:'Summer discount',a:'20',t:'d'}:k==='prev'?{title:'Previous balance (invoice #)',a:'',t:'c'}:{title:'',a:'',t:'c'});adjs();tot();const ins=$$('#adj [data-af=a]');(k==='other'?$$('#adj [data-af=title]').pop():ins.pop()).focus()}
   else if(b.dataset.rmadj!=null){cur.adj.splice(+b.dataset.rmadj,1);adjs();tot()}
   else if(b.dataset.at!=null){cur.adj[+b.dataset.at].t=b.dataset.tv;adjs();tot()}
   else if(b.id==='addPart'){cur.parts.push({q:'1',p:'',a:''});parts();$$('#parts [data-pf=p]').pop().focus()}
