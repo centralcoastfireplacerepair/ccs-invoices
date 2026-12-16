@@ -331,7 +331,9 @@ function parse(ev){
   const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
   return{pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
 }
-let JOBS=jobsCache.jobs.map(parse);
+const START=CFG.startDate||'';
+const live=j=>!START||j.day>=START;
+let JOBS=jobsCache.jobs.map(parse).filter(live);
 const t12=s=>{let[h,m]=s.split(':').map(Number);return`${(h+11)%12+1}:${String(m).padStart(2,'0')}`};
 const invFor=j=>db.inv.find(v=>v.ev===j.ev);
 function jobCard(j){
@@ -686,7 +688,7 @@ async function refreshJobs(manual){
     if(!r.ok){lastErr=r.error==='bad_key'?'The app code is wrong. Check Settings.':'Could not load jobs ('+r.error+').';banner();return}
     jobsCache={at:Date.now(),jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
     try{localStorage.setItem(JK,JSON.stringify(jobsCache))}catch(e){}
-    JOBS=jobsCache.jobs.map(parse);lastErr='';
+    JOBS=jobsCache.jobs.map(parse).filter(live);lastErr='';
   }catch(e){if(manual)lastErr='Could not reach the server. Try again with better signal.'}
   if(view==='list')renderList();else banner();
 }
