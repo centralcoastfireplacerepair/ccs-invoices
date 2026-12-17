@@ -415,7 +415,7 @@ function renderList(){
   $('#list').innerHTML=L.length?L.map(v=>`<button class="li" data-n="${v.n}"><b>${v.n}</b><span>${esc(v.name||'No name yet')}${v.green?'<i class="dot" style="background:var(--g)"></i>':''}${v.blue?'<i class="dot" style="background:var(--b)"></i>':''}<br><small class="note">${usDate(v.date)} · $${money(calc(v).total)}</small></span><span class="tag ${v.status==='done'?'done':''}">${v.status==='done'?'Finished':'Draft'}</span></button>`).join(''):'<p class="note">No invoices yet.</p>';
 }
 
-function blank(){return{appId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n:db.next,status:'draft',date:today(),review:false,name:'',pref:'',email:'',phone:'',street:'',city:'',rental:false,green:false,blue:false,type:{},make:'',model:'',serial:'',dcode:'',fuel:'',blower:'',burner:'',inc:'',man:'',wire:'',tpl:'',tpn:'',valve:'',valveTxt:'',control:'',controlTxt:'',batt:false,problem:'',work:'',retEst:'',summer:false,nonop:false,parts:[{q:'1',p:'',a:''}],hrs:'',tax:'',rate:db.rate,pay:{}}}
+function blank(){while((CFG.skip||[]).includes(db.next))db.next++;return{appId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n:db.next,status:'draft',date:today(),review:false,name:'',pref:'',email:'',phone:'',street:'',city:'',rental:false,green:false,blue:false,type:{},make:'',model:'',serial:'',dcode:'',fuel:'',blower:'',burner:'',inc:'',man:'',wire:'',tpl:'',tpn:'',valve:'',valveTxt:'',control:'',controlTxt:'',batt:false,problem:'',work:'',retEst:'',summer:false,nonop:false,parts:[{q:'1',p:'',a:''}],hrs:'',tax:'',rate:db.rate,pay:{}}}
 
 function opts(el){return el.dataset.o.split(',').map(x=>{const[a,b]=x.split(':');return[a,b??a]})}
 function fill(){

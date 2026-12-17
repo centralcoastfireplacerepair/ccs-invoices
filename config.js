@@ -5,5 +5,6 @@ window.CCS_CONFIG={
   apiUrl:'https://script.google.com/macros/s/AKfycbzSLMT2iHqcH0kDQvoWhz83nEXcs2bwjloRm7T9IFjDfV315njPl-NNHW60qC_4ScIKrQ/exec',
   startDate:'2026-12-16',
   travelFee:25, // added automatically when the appointment title has ✈️ (Square item "Travel Fee")
+  skip:[10274,10275], // used by Taci for consulting invoices (ICA, AAK9) 12.17.26; Nic's app jumps over them
   reset:{id:'golive-2026-12-16b',next:10269}
 };

@@ -1,5 +1,5 @@
 // Keeps the app on the phone so it opens with no signal.
-const V='ccs-app-v14',IMG='ccs-part-photos';
+const V='ccs-app-v15',IMG='ccs-part-photos';
 const FILES=['./','index.html','config.js','manifest.json','icon-180.png','icon-512.png','vendor/html2canvas.min.js','vendor/jspdf.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==IMG).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
