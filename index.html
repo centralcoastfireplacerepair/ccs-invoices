@@ -216,10 +216,12 @@ legend+*{clear:both}
 
   <fieldset><legend>Payment</legend>
     <div class="chips" data-m="pay" data-o="check:Check,cash:Cash,visa:Visa,mc:Mastercard,amex:AmEx,disc:Discover"></div>
+    <label class="f" id="chkRow" hidden>Check #<input data-k="checkNo" inputmode="numeric"></label>
     <p class="note">Card payments still go through Tap to Pay; check the card type here.</p>
   </fieldset>
 
   <fieldset><legend>Email</legend>
+    <button type="button" class="flag x" data-t="noSend"><i></i><span>Don't email this invoice to the client<small>Saved for the office only, e.g. not paid today and Taci will invoice on the follow-up</small></span></button>
     <button type="button" class="flag g" data-t="review"><i></i><span>Ask for a Google review<small>Only for clients who are really happy. Adds a review link to the invoice email.</small></span></button>
   </fieldset>
   </fieldset></form>
@@ -430,7 +432,8 @@ function adjs(){
   cur.adj=cur.adj||[];
   $('#adj').innerHTML=cur.adj.map((x,i)=>`<div class="adj"><div class="r"><input data-ai="${i}" data-af="title" value="${esc(x.title)}" placeholder="Title" aria-label="Line title"><input data-ai="${i}" data-af="a" inputmode="decimal" value="${esc(x.a)}" placeholder="$0.00" aria-label="Amount"><button type="button" class="rm" data-rmadj="${i}" aria-label="Remove line">×</button></div><div class="chips"><button type="button" class="chip" data-at="${i}" data-tv="c" aria-pressed="${x.t!=='d'}">Charge (+)</button><button type="button" class="chip" data-at="${i}" data-tv="d" aria-pressed="${x.t==='d'}">Discount (−)</button></div></div>`).join('');
 }
-function tot(){
+function chk(){const on=!!(cur&&cur.pay&&cur.pay.check);$('#chkRow').hidden=!on}
+function tot(){chk();
   const c=calc(cur);
   $('#tot').innerHTML=`<span>Labor ${num(cur.hrs)} hrs @ $${money(num(cur.rate))}/hr</span><b>$${money(c.labor)}</b><span>Parts</span><b>$${money(c.parts)}</b><span>Tax ${num(cur.tax)}% (on parts)</span><b>$${money(c.tax)}</b>${(cur.adj||[]).filter(x=>num(x.a)).map(x=>`<span>${esc(x.title||(x.t==='d'?'Discount':'Charge'))}</span><b>${x.t==='d'?'−':''}$${money(num(x.a))}</b>`).join('')}<span class="T">Total</span><span class="T">$${money(c.total)}</span>`;
 }
@@ -439,13 +442,14 @@ function lockUI(){
   $('#fmset').disabled=locked;
   $('#lock').innerHTML=!locked?'':cur.status==='sent'?`<div class="lockmsg">Sent ${cur.sentAt?new Date(cur.sentAt).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}${cur.sentTo?' to '+esc(cur.sentTo):''}${cur.test?' (test mode)':''}. It can't be changed here; tell Taci if something needs fixing.</div>`:'<div class="lockmsg">Waiting for signal to send. Tap "Take back to edit" to change it first.</div>';
 }
-function touch(){cur.updated=Date.now();save();head()}
+function touch(){if(cur)chk();cur.updated=Date.now();save();head()}
 
 const bx=(on,l)=>`<span class="bx ${on?'on':''}">${l}</span>`;
 const GASKET=["A gasket was replaced on your fireplace today. This requires that the gasket is cured.", "To cure the gasket, please burn the fireplace for 6 hours continuously on HIGH.", "During the curing process, the new gasket may smoke. Remove all people and pets from the room during the curing process.", "Open doors and windows to allow proper ventilation."];
 const REVIEW_URL='https://g.page/r/CdGlErCkRonqEBE/review';
 function renderMail(){
-  const v=cur,c=calc(v),P=v.pay,pm=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]);
+  const v=cur,c=calc(v),P=v.pay,pm=[['check',v.checkNo?'check #'+String(v.checkNo).trim():'check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]);
+  if(v.noSend){$('#mail').textContent='Not emailed: Nic marked this invoice office-only. It is still saved to Drive and logged for Taci.';return}
   const lines=[`To: ${v.email||'(no email on file)'}`,`Subject: Invoice #${v.n} from Central Coast Fireplace Repair`,'',`Hi ${v.pref||v.name||''},`,'','Your service invoice is attached.','',`Invoice #${v.n}`,`Total: $${money(c.total)}`];
   if(pm.length)lines.push('Paid by '+pm.join(', '));
   if(v.gasket)lines.push('','Gasket Curing Instructions',...GASKET);
@@ -456,7 +460,7 @@ function renderMail(){
 }
 function renderSheet(){
   renderMail();
-  const fl=[cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
+  const fl=[cur.noSend&&'📵 not emailed to client',cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
   $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.gasket?'The PDF also gets a gasket curing instructions page. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
   const v=cur,c=calc(v),T=v.type,P=v.pay;
   const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
@@ -473,7 +477,7 @@ function renderSheet(){
     </div>
     <div>
      <div class="c shade">THIS IS AN INVOICE<br>Method of payment</div>
-     <div class="c">${bx(P.check,'Check')}${bx(P.cash,'Cash')}</div>
+     <div class="c">${bx(P.check,'Check')}${P.check&&v.checkNo?'<span class="hw" style="margin-right:10px">#'+esc(v.checkNo)+'</span>':''}${bx(P.cash,'Cash')}</div>
      <div class="c">${bx(P.visa,'Visa')}${bx(P.mc,'Mastercard')}</div>
      <div class="c">${bx(P.amex,'AmEx')}${bx(P.disc,'Discover')}</div>
      <div class="c shade">Total summary</div>
@@ -539,9 +543,9 @@ $('#bDone').addEventListener('click',async()=>{
     await obDel(cur.appId);cur.status='draft';touch();return}
   if(cur.status!=='draft')return;
   const c=calc(cur),miss=[];
-  if(!cur.name)miss.push('client name');if(!cur.email)miss.push('client email (the invoice will be saved but not emailed)');
+  if(!cur.name)miss.push('client name');if(!cur.email&&!cur.noSend)miss.push('client email (the invoice will be saved but not emailed)');
   if(!c.total)miss.push('total is $0.00');
-  const ok=await ask('Finish invoice #'+cur.n+'?',`To: ${cur.email||'(no email)'}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
+  const ok=await ask('Finish invoice #'+cur.n+'?',`${cur.noSend?'Office only: NOT emailed to the client.':'To: '+(cur.email||'(no email)')}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
   if(!ok)return;
   $('#bDone').disabled=true;$('#bDone').textContent='Making PDF…';
   try{
@@ -644,8 +648,8 @@ async function makePdf(){
 }
 function invPayload(fname){
   const v=cur,c=calc(v),P=v.pay;
-  const paidBy=[['check','check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]).join(', ');
-  return Object.assign(JSON.parse(JSON.stringify(v)),{emailNotes:v.gasket?[['Gasket Curing Instructions',...GASKET].join('\n')]:[],total:Math.round(c.total*100)/100,paidBy,dateUS:usDate(v.date),fileName:fname});
+  const paidBy=[['check',v.checkNo?'check #'+String(v.checkNo).trim():'check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]).join(', ');
+  return Object.assign(JSON.parse(JSON.stringify(v)),v.noSend?{email:'',emailHeld:v.email||''}:{},{emailNotes:v.gasket?[['Gasket Curing Instructions',...GASKET].join('\n')]:[],total:Math.round(c.total*100)/100,paidBy,dateUS:usDate(v.date),fileName:fname});
 }
 
 // ---------- outbox (kept on the phone until sent) ----------
