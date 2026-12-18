@@ -317,7 +317,7 @@ let lastErr='';
 let SELDAY=today();
 const addDays=(ds,n)=>{const[y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
 
-const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h).replace(/<br\s*\/?>/gi,'\n');return d.textContent};
+const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h).replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(p|div|li)[^>]*>/gi,'\n');return d.textContent};
 function parse(ev){
   const raw=ev.description||'',t=txt(raw);
   const folder=(raw.match(/Invoice Folder:<\/b>\s*<a href="([^"]+)"/)||[])[1]||'';
