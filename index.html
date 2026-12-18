@@ -343,9 +343,10 @@ const live=j=>!START||j.day>=START;
 let JOBS=jobsCache.jobs.map(parse).filter(live);
 const t12=s=>{let[h,m]=s.split(':').map(Number);return`${(h+11)%12+1}:${String(m).padStart(2,'0')}`};
 const invFor=j=>db.inv.find(v=>v.ev===j.ev);
+const sentFor=j=>{const L=(jobsCache.sent||[]).filter(x=>x.ev===j.ev);return L[L.length-1]};
 function jobCard(j){
-  const v=invFor(j),st=!v?'todo':v.status==='sent'?'done':v.status==='queued'?'queued':'draft';
-  const lab={todo:'Not written',done:v?'#'+v.n+' sent ✓':'',queued:v?'#'+v.n+' waiting to send':'',draft:v?'#'+v.n+' draft':''}[st];
+  const v=invFor(j),sv=!v&&sentFor(j),st=sv?'done':!v?'todo':v.status==='sent'?'done':v.status==='queued'?'queued':'draft';
+  const lab={todo:'Not written',done:v?'#'+v.n+' sent ✓':sv?'#'+sv.n+' sent ✓':'',queued:v?'#'+v.n+' waiting to send':'',draft:v?'#'+v.n+' draft':''}[st];
   return`<button class="job ${st}" data-ev="${esc(j.ev)}"><span class="tm">${t12(j.start)}</span><span style="flex:1"><span class="nm">${esc(j.name)}</span>${j.rental?'<span class="rb">Rental</span>':''}<small>${esc(j.street)}${j.city?', '+esc(j.city.split(',')[0]):''}</small></span><span class="st">${lab}</span></button>`;
 }
 const isDone=v=>v&&(v.status==='sent'||v.status==='queued');
@@ -533,7 +534,7 @@ function fit(){const w=$('#wrap').clientWidth||360,s=Math.min(1,w/1100),sh=$('#s
 const ro=new ResizeObserver(()=>{if(view==='prev')fit()});ro.observe(document.body);
 
 $('#newBtn').addEventListener('click',()=>{cur=blank();db.inv.push(cur);db.next++;save();fill();show('edit')});
-const openJob=e=>{const b=e.target.closest('[data-ev]');if(!b)return;const j=JOBS.find(x=>x.ev===b.dataset.ev);cur=invFor(j);if(!cur){cur=fromJob(j);db.inv.push(cur);db.next++;save()}fill();show('edit')};
+const openJob=async e=>{const b=e.target.closest('[data-ev]');if(!b)return;const j=JOBS.find(x=>x.ev===b.dataset.ev);const sv=!invFor(j)&&sentFor(j);if(sv){if(await ask('Already sent','Invoice #'+sv.n+' for '+j.name+' was already sent (total $'+money(num(sv.total))+'). Open the PDF?',false,'Open PDF')&&sv.file)window.open(sv.file,'_blank');return}cur=invFor(j);if(!cur){cur=fromJob(j);db.inv.push(cur);db.next++;save()}fill();show('edit')};
 $('#jobs').addEventListener('click',openJob);$('#owed').addEventListener('click',openJob);
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;cur=db.inv.find(v=>v.n==b.dataset.n);fill();show('edit')});
 $('#sNext').addEventListener('change',e=>{const n=parseInt(e.target.value,10);if(n>0){db.next=n;save()}renderList()});
@@ -546,7 +547,9 @@ $('#bDone').addEventListener('click',async()=>{
     if(!await ask('Take it back?','This invoice may already be on its way. Only take it back if you need to change something. If it already went out, sending it again will NOT email the client twice.'))return;
     await obDel(cur.appId);cur.status='draft';touch();return}
   if(cur.status!=='draft')return;
+  if(String(cur.hrs??'').trim()===''){await ask('Hours on site needed','Enter the hours on site before sending. If there is no labor charge, type 0.',true);const h=$('[data-k=hrs]');if(h){h.scrollIntoView({block:'center'});h.focus()}return}
   const c=calc(cur),miss=[];
+  if(c.total<0)miss.push('total is below $0.00 (only right for a refund)');
   if(!cur.name)miss.push('client name');if(!cur.email&&!cur.noSend)miss.push('client email (the invoice will be saved but not emailed)');
   if(!c.total)miss.push('total is $0.00');
   const ok=await ask('Finish invoice #'+cur.n+'?',`${cur.noSend?'Office only: NOT emailed to the client.':'To: '+(cur.email||'(no email)')}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
@@ -605,7 +608,7 @@ $('#pl').addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if
   parts();tot();touch();$('#pick').hidden=true});
 
 // ---------- dialogs ----------
-function ask(title,body,okOnly){return new Promise(res=>{$('#mT').textContent=title;$('#mB').textContent=body;$('#mNo').hidden=!!okOnly;$('#mYes').textContent=okOnly?'OK':'Send';$('#modal').hidden=false;
+function ask(title,body,okOnly,yes){return new Promise(res=>{$('#mT').textContent=title;$('#mB').textContent=body;$('#mNo').hidden=!!okOnly;$('#mYes').textContent=yes||(okOnly?'OK':'Send');$('#modal').hidden=false;
   const done=v=>{$('#modal').hidden=true;$('#mYes').onclick=$('#mNo').onclick=null;res(v)};$('#mYes').onclick=()=>done(true);$('#mNo').onclick=()=>done(false)})}
 
 // ---------- PDF ----------
@@ -695,7 +698,7 @@ async function refreshJobs(manual){
     const u=CFG.apiUrl+'?action=jobs&key='+encodeURIComponent(appKey)+'&from='+addDays(today(),-14)+'&days=22';
     const r=await (await fetch(u)).json();
     if(!r.ok){lastErr=r.error==='bad_key'?'The app code is wrong. Check Settings.':'Could not load jobs ('+r.error+').';banner();return}
-    jobsCache={at:Date.now(),jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
+    jobsCache={at:Date.now(),sent:r.sent||[],jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
     try{localStorage.setItem(JK,JSON.stringify(jobsCache))}catch(e){}
     JOBS=jobsCache.jobs.map(parse).filter(live);lastErr='';
   }catch(e){if(manual)lastErr='Could not reach the server. Try again with better signal.'}
