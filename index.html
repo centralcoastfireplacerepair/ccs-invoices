@@ -331,9 +331,9 @@ function parse(ev){
   const credits=[...t.matchAll(/^[ \t]*(credit|refund)[ \t]*:[ \t]*(.+)$/gim)].map(m=>{const x=money(m[2].trim());if(x&&/^refund$/i.test(m[1])&&!/^refund/i.test(x.title))x.title='Refund: '+x.title;return x}).filter(x=>x&&x.title);
   const preParts=[...t.matchAll(/^[ \t]*part[ \t]*:[ \t]*(.+)$/gim)].map(m=>money(m[1].trim())).filter(x=>x&&x.title);
   let title=ev.summary.replace(/^[^\dA-Za-z]*/,'').replace(/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*-\s*/,'');
-  const lock=(title.match(/🔒\s*(\w+)/)||[])[1]||'';
+  const lock=(title.match(/🔒\s*([^\s]+)/)||[])[1]||'';
   const rental=/🏠/.test(t)||/rental/i.test(title);
-  const name=title.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').replace(/^\s*EOD\b\s*[-–:]?\s*/i,'').replace(/\[[^\]]*\]/g,'').replace(/🔒\s*\w+/,'').replace(/\s*-?\s*\(?rental\)?/ig,'').replace(/\s+/g,' ').trim();
+  const name=title.replace(/🔒\s*[^\s]+/gu,'').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').replace(/^\s*EOD\b\s*[-–:]?\s*/i,'').replace(/\[[^\]]*\]/g,'').replace(/\s*-?\s*\(?rental\)?/ig,'').replace(/\s+/g,' ').trim();
   const loc=(ev.location||'').replace(/,\s*USA$/,'');const ci=loc.indexOf(',');
   const notes=t.replace(/📁 Invoice Folder:[^\n]*\n*/,'').replace(phone,'').replace(new RegExp(email.replace(/[.+]/g,'\\$&'),'i'),'').replace(/🏠/g,'').replace(/^[ \t]*invoice[ \t]*:.*$/gim,'').replace(/^[ \t]*(?:charge|part|credit|refund)[ \t]*:.*$/gim,'').replace(/^\s+|\s+$/g,'').replace(/\n{3,}/g,'\n\n');
   const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
