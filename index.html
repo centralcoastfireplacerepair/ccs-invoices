@@ -156,7 +156,8 @@ legend+*{clear:both}
     <button type="button" class="flag r" data-t="rental"><i></i><span>Rental</span></button>
     <button type="button" class="flag g" data-t="green"><i></i><span>Follow up (green dot)<small>Work to quote or schedule</small></span></button>
     <button type="button" class="flag x" data-t="red"><i></i><span>Gas line must be fixed (red dot)<small>Office only. Taci won't schedule until the client confirms the repair</small></span></button>
-    <button type="button" class="flag x" data-t="wss"><i></i><span>Referred to Woodstove &amp; Sun<small>Office only. Emails Taci when the invoice is sent. The client never sees it</small></span></button>
+    <button type="button" class="flag x" data-t="wss"><i></i><span>Referred to Woodstove &amp; Sun<small>Office only. Fills out WSS's Commission Form when the invoice is sent and emails Taci. The client never sees it</small></span></button>
+    <label class="f" id="wssRow" hidden>Reason for referral (optional, goes on the Commission Form)<input data-k="wssReason" placeholder="Broken, parts obsolete, wants an upgrade, not to code..."></label>
     <button type="button" class="flag b" data-t="blue"><i></i><span>Remote reminder (blue dot)<small>RCK-K / RCK-I · goes on the reminder calendar 6 months out</small></span></button>
   </fieldset>
 
@@ -427,6 +428,7 @@ function opts(el){return el.dataset.o.split(',').map(x=>{const[a,b]=x.split(':')
 function fill(){
   $$('#fm [data-k]').forEach(i=>i.value=cur[i.dataset.k]??'');
   $$('#fm [data-t]').forEach(b=>b.setAttribute('aria-pressed',!!cur[b.dataset.t]));
+  {const w=$('#wssRow');if(w)w.hidden=!cur.wss}
   $$('#fm [data-m]').forEach(c=>{const m=c.dataset.m;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-mk="${k}" aria-pressed="${!!cur[m][k]}">${l}</button>`).join('')});
   $$('#fm [data-s]').forEach(c=>{const s=c.dataset.s;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-sk="${esc(k)}" aria-pressed="${cur[s]===k}">${l}</button>`).join('')});
   parts();adjs();tot();renderAppt();renderThumbs();
@@ -466,7 +468,7 @@ function renderMail(){
 }
 function renderSheet(){
   renderMail();
-  const fl=[cur.noSend&&'📵 not emailed to client',cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.wss&&'🏬 referred to WSS (Taci gets an email)',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
+  const fl=[cur.noSend&&'📵 not emailed to client',cur.green&&'🟢 follow up',cur.red&&'🔴 gas line',cur.wss&&'🏬 referred to WSS (Commission Form filled out, Taci emailed)',cur.blue&&'🔵 remote reminder',cur.review&&'⭐ review request in email'].filter(Boolean);
   $('#intern').textContent=(fl.length?'Office only, not on the client copy: '+fl.join(', ')+'. ':'')+(cur.gasket?'The PDF also gets a gasket curing instructions page. ':'')+(cur.photoCount?`The PDF also gets ${cur.photoCount} photo page${cur.photoCount>1?'s':''} after the invoice.`:'');
   const v=cur,c=calc(v),T=v.type,P=v.pay;
   const rows=[...v.parts];while(rows.length<4)rows.push({q:'',p:'',a:''});
@@ -578,7 +580,7 @@ fm.addEventListener('input',e=>{
 });
 fm.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t){const k=b.dataset.t;cur[k]=!cur[k];b.setAttribute('aria-pressed',cur[k])}
+  if(b.dataset.t){const k=b.dataset.t;cur[k]=!cur[k];b.setAttribute('aria-pressed',cur[k]);if(k==='wss'){const w=$('#wssRow');if(w)w.hidden=!cur.wss}}
   else if(b.dataset.mk){const m=b.closest('[data-m]').dataset.m,k=b.dataset.mk;cur[m][k]=!cur[m][k];b.setAttribute('aria-pressed',cur[m][k])}
   else if(b.dataset.sk!=null){const s=b.closest('[data-s]').dataset.s,k=b.dataset.sk;cur[s]=cur[s]===k?'':k;b.parentElement.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',cur[s]===x.dataset.sk))}
   else if(b.dataset.rm!=null){cur.parts.splice(+b.dataset.rm,1);if(!cur.parts.length)cur.parts.push({q:'1',p:'',a:''});parts();tot()}
