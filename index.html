@@ -325,7 +325,7 @@ function parse(ev){
   const email=((t.match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[])[0]||'').toLowerCase();
   const phone=(t.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)||[])[0]||'';
   const tax=(t.match(/Tax Rate:\s*([\d.]+)\s*%/)||[])[1]||'';
-  const forInv=[...t.matchAll(/^[ \t]*invoice[ \t]*:[ \t]*(.+)$/gim)].map(m=>m[1].trim()).filter(Boolean).join('\n');
+  const forInv=[...t.matchAll(/^[ \t]*invoice[ \t]*:[ \t]*(.+)$/gim)].map(m=>m[1].trim()).filter(Boolean).map(x=>/[.!?]$/.test(x)?x:x+'.').join(' ');
   const money=l=>{const m=[...l.matchAll(/\$\s*([\d,]+(?:\.\d{1,2})?)/g)].pop();return m?{title:l.slice(0,m.index).replace(/[\s\-–:,]+$/,'').trim(),a:m[1].replace(/,/g,'')}:null};
   const charges=[...t.matchAll(/^[ \t]*charge[ \t]*:[ \t]*(.+)$/gim)].map(m=>money(m[1].trim())).filter(x=>x&&x.title);
   const credits=[...t.matchAll(/^[ \t]*(credit|refund)[ \t]*:[ \t]*(.+)$/gim)].map(m=>{const x=money(m[2].trim());if(x&&/^refund$/i.test(m[1])&&!/^refund/i.test(x.title))x.title='Refund: '+x.title;return x}).filter(x=>x&&x.title);
