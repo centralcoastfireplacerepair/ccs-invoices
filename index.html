@@ -226,6 +226,7 @@ legend+*{clear:both}
     <button type="button" class="flag g" data-t="review"><i></i><span>Ask for a Google review<small>Only for clients who are really happy. Adds a review link to the invoice email.</small></span></button>
   </fieldset>
   </fieldset></form>
+  <button type="button" id="bDel" hidden style="margin:18px 0 90px;width:100%;background:#fff;color:#b42318;border:1.5px solid #b42318">Delete this draft</button>
 </section>
 
 <style>
@@ -409,6 +410,7 @@ function head(){
   const h=$('#hd');h.className='';
   if(cur){const g=cur.green,b=cur.blue;h.className=g&&b?'both':b?'blue':g?'green':'';$('#hn').textContent='#'+cur.n;$('#ht').textContent=cur.name||'New invoice'}
   else{$('#hn').textContent='';$('#ht').textContent='CCS invoices'}
+  $('#bDel').hidden=!(cur&&cur.status==='draft');
   if(cur){$('#bDone').textContent=cur.status==='draft'?'Finish & send':cur.status==='queued'?'Take back to edit':'Sent ✓';$('#bDone').disabled=cur.status==='sent';lockUI()}
 }
 
@@ -542,6 +544,11 @@ $('#sNext').addEventListener('change',e=>{const n=parseInt(e.target.value,10);if
 $('#sRate').addEventListener('change',e=>{const n=num(e.target.value);if(n>0){db.rate=n;save()}renderList()});
 $('#hback').addEventListener('click',()=>show(view==='prev'?'edit':'list'));
 $('#bPrev').addEventListener('click',()=>show(view==='prev'?'edit':'prev'));
+$('#bDel').addEventListener('click',async()=>{
+  if(!cur||cur.status!=='draft')return;
+  if(!await ask('Delete draft #'+cur.n+'?','This draft ('+(cur.name||'no name')+') will be removed from this device. Nothing has been sent, and nothing is sent now.',false,'Delete'))return;
+  const id=cur.appId;db.inv=db.inv.filter(v=>v.appId!==id);save();phDel(id).catch(()=>{});show('list');
+});
 $('#bDone').addEventListener('click',async()=>{
   if(cur.status==='queued'){
     if(navigator.onLine){flush();await new Promise(r=>setTimeout(r,1500));if(cur.status!=='queued')return}
@@ -700,6 +707,7 @@ async function refreshJobs(manual){
     const r=await (await fetch(u)).json();
     if(!r.ok){lastErr=r.error==='bad_key'?'The app code is wrong. Check Settings.':'Could not load jobs ('+r.error+').';banner();return}
     jobsCache={at:Date.now(),sent:r.sent||[],jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
+    {const hi=Math.max(0,...(r.sent||[]).map(x=>+x.n||0));if(hi>=db.next){db.next=hi+1;save()}}
     try{localStorage.setItem(JK,JSON.stringify(jobsCache))}catch(e){}
     JOBS=jobsCache.jobs.map(parse).filter(live);lastErr='';
   }catch(e){if(manual)lastErr='Could not reach the server. Try again with better signal.'}
