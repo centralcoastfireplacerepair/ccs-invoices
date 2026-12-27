@@ -348,7 +348,7 @@ const invFor=j=>db.inv.find(v=>v.ev===j.ev);
 const sentFor=j=>{const L=(jobsCache.sent||[]).filter(x=>x.ev===j.ev);return L[L.length-1]};
 function jobCard(j){
   const v=invFor(j),sv=!v&&sentFor(j),st=sv?'done':!v?'todo':v.status==='sent'?'done':v.status==='queued'?'queued':'draft';
-  const lab={todo:'Not written',done:v?'#'+v.n+' sent ✓':sv?'#'+sv.n+' sent ✓':'',queued:v?'#'+v.n+' waiting to send':'',draft:v?'#'+v.n+' draft':''}[st];
+  const an=(jobsCache.nums||{})[j.ev],vn=v&&(v.n?'#'+v.n:'#—');const lab={todo:'Not written'+(an?' · #'+an:''),done:v?vn+' sent ✓':sv?'#'+sv.n+' sent ✓':'',queued:v?vn+' waiting to send':'',draft:v?vn+' draft':''}[st];
   return`<button class="job ${st}" data-ev="${esc(j.ev)}"><span class="tm">${t12(j.start)}</span><span style="flex:1"><span class="nm">${esc(j.name)}</span>${j.rental?'<span class="rb">Rental</span>':''}<small>${esc(j.street)}${j.city?', '+esc(j.city.split(',')[0]):''}</small></span><span class="st">${lab}</span></button>`;
 }
 const isDone=v=>v&&(v.status==='sent'||v.status==='queued');
@@ -384,7 +384,7 @@ function renderAppt(){
   $('#appt').innerHTML=j?`<div class="appt">${j.forInv?`<b>On the invoice</b><p>${esc(j.forInv)}</p><br>`:''}${(j.charges||[]).length||(j.preParts||[]).length||(j.credits||[]).length?`<b>Added to the invoice for you</b><p>${[...(j.preParts||[]).map(x=>'Part: '+esc(x.title)+' $'+esc(x.a)),...(j.charges||[]).map(x=>esc(x.title)+' $'+esc(x.a)),...(j.credits||[]).map(x=>esc(x.title)+' −$'+esc(x.a))].join('<br>')}</p><br>`:''}<b>${j.forInv?'FYI for Nic (not on the invoice)':'From the appointment'}</b>${j.lock?` · 🔒 ${esc(j.lock)}`:''}<p>${esc(j.notes)}</p>${j.folder?`<p><a href="${esc(j.folder)}">Open past invoices folder</a></p>`:''}</div>`:'';
 }
 function fromJob(j){
-  const v=blank();const adj=j.travel?[{title:'Travel fee',a:String(CFG.travelFee||25),t:'c',auto:'travel'}]:[];(j.charges||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'c'}));(j.credits||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'d'}));if((j.preParts||[]).length)v.parts=j.preParts.map(x=>({q:'1',p:x.title,a:x.a}));Object.assign(v,{adj,problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
+  const srv=!!CFG.numberStart&&!!jobsCache.numbersOn&&j.day>=CFG.numberStart;const v=blank(srv);if(srv)v.n=(jobsCache.nums||{})[j.ev]||null;const adj=j.travel?[{title:'Travel fee',a:String(CFG.travelFee||25),t:'c',auto:'travel'}]:[];(j.charges||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'c'}));(j.credits||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'d'}));if((j.preParts||[]).length)v.parts=j.preParts.map(x=>({q:'1',p:x.title,a:x.a}));Object.assign(v,{adj,problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
   return v;
 }
 
@@ -408,7 +408,7 @@ function show(v){
 }
 function head(){
   const h=$('#hd');h.className='';
-  if(cur){const g=cur.green,b=cur.blue;h.className=g&&b?'both':b?'blue':g?'green':'';$('#hn').textContent='#'+cur.n;$('#ht').textContent=cur.name||'New invoice'}
+  if(cur){const g=cur.green,b=cur.blue;h.className=g&&b?'both':b?'blue':g?'green':'';$('#hn').textContent=cur.n?'#'+cur.n:'# pending';$('#ht').textContent=cur.name||'New invoice'}
   else{$('#hn').textContent='';$('#ht').textContent='CCS invoices'}
   $('#bDel').hidden=!(cur&&cur.status==='draft');
   if(cur){$('#bDone').textContent=cur.status==='draft'?'Finish & send':cur.status==='queued'?'Take back to edit':'Sent ✓';$('#bDone').disabled=cur.status==='sent';lockUI()}
@@ -420,10 +420,10 @@ function renderList(){
   $('#sNext').value=db.next;$('#sRate').value=db.rate;
   $('#nextNote').textContent=`Next number: ${db.next}`;
   const L=[...db.inv].sort((a,b)=>b.n-a.n);
-  $('#list').innerHTML=L.length?L.map(v=>`<button class="li" data-n="${v.n}"><b>${v.n}</b><span>${esc(v.name||'No name yet')}${v.green?'<i class="dot" style="background:var(--g)"></i>':''}${v.blue?'<i class="dot" style="background:var(--b)"></i>':''}<br><small class="note">${usDate(v.date)} · $${money(calc(v).total)}</small></span><span class="tag ${v.status==='done'?'done':''}">${v.status==='done'?'Finished':'Draft'}</span></button>`).join(''):'<p class="note">No invoices yet.</p>';
+  $('#list').innerHTML=L.length?L.map(v=>`<button class="li" data-a="${v.appId}"><b>${v.n||'—'}</b><span>${esc(v.name||'No name yet')}${v.green?'<i class="dot" style="background:var(--g)"></i>':''}${v.blue?'<i class="dot" style="background:var(--b)"></i>':''}<br><small class="note">${usDate(v.date)} · $${money(calc(v).total)}</small></span><span class="tag ${v.status==='sent'?'done':''}">${v.status==='sent'?'Sent ✓':v.status==='queued'?'Waiting to send':'Draft'}</span></button>`).join(''):'<p class="note">No invoices yet.</p>';
 }
 
-function blank(){while((CFG.skip||[]).includes(db.next))db.next++;return{appId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n:db.next,status:'draft',date:today(),review:false,name:'',pref:'',email:'',phone:'',street:'',city:'',rental:false,green:false,blue:false,type:{},make:'',model:'',serial:'',dcode:'',fuel:'',blower:'',burner:'',inc:'',man:'',wire:'',tpl:'',tpn:'',valve:'',valveTxt:'',control:'',controlTxt:'',batt:false,problem:'',work:'',retEst:'',summer:false,nonop:false,parts:[{q:'1',p:'',a:''}],hrs:'',tax:'',rate:db.rate,pay:{}}}
+function blank(server){if(!server)while((CFG.skip||[]).includes(db.next))db.next++;return{appId:Date.now().toString(36)+Math.random().toString(36).slice(2,8),n:server?null:db.next,numSrc:server?'server':'local',status:'draft',date:today(),review:false,name:'',pref:'',email:'',phone:'',street:'',city:'',rental:false,green:false,blue:false,type:{},make:'',model:'',serial:'',dcode:'',fuel:'',blower:'',burner:'',inc:'',man:'',wire:'',tpl:'',tpn:'',valve:'',valveTxt:'',control:'',controlTxt:'',batt:false,problem:'',work:'',retEst:'',summer:false,nonop:false,parts:[{q:'1',p:'',a:''}],hrs:'',tax:'',rate:db.rate,pay:{}}}
 
 function opts(el){return el.dataset.o.split(',').map(x=>{const[a,b]=x.split(':');return[a,b??a]})}
 function fill(){
@@ -458,7 +458,7 @@ const REVIEW_URL='https://g.page/r/CdGlErCkRonqEBE/review';
 function renderMail(){
   const v=cur,c=calc(v),P=v.pay,pm=[['check',v.checkNo?'check #'+String(v.checkNo).trim():'check'],['cash','cash'],['visa','Visa'],['mc','Mastercard'],['amex','AmEx'],['disc','Discover']].filter(([k])=>P[k]).map(x=>x[1]);
   if(v.noSend){$('#mail').textContent='Not emailed: Nic marked this invoice office-only. It is still saved to Drive and logged for Taci.';return}
-  const lines=[`To: ${v.email||'(no email on file)'}`,`Subject: Invoice #${v.n} from Central Coast Fireplace Repair`,'',`Hi ${v.pref||v.name||''},`,'','Your service invoice is attached.','',`Invoice #${v.n}`,`Total: $${money(c.total)}`];
+  const lines=[`To: ${v.email||'(no email on file)'}`,`Subject: Invoice #${v.n||'(number assigned when sent)'} from Central Coast Fireplace Repair`,'',`Hi ${v.pref||v.name||''},`,'','Your service invoice is attached.','',`Invoice #${v.n}`,`Total: $${money(c.total)}`];
   if(pm.length)lines.push('Paid by '+pm.join(', '));
   if(v.gasket)lines.push('','Gasket Curing Instructions',...GASKET);
   lines.push('','If you have any questions, reply to this email or text us at 831-515-2450.');
@@ -477,7 +477,7 @@ function renderSheet(){
   <div class="mainc">
    <div class="top">
     <div>
-     <div class="c ctr"><div class="ttl">${v.n}</div><b style="font-size:17px">Central Coast Fireplace Repair</b><br>PO Box 1782, Watsonville, CA 95077<br>831-515-2450 &nbsp; Lic # 1068548</div>
+     <div class="c ctr"><div class="ttl">${v.n||'&nbsp;'}</div><b style="font-size:17px">Central Coast Fireplace Repair</b><br>PO Box 1782, Watsonville, CA 95077<br>831-515-2450 &nbsp; Lic # 1068548</div>
      <div class="c"><span class="lb">Date</span><span class="hw">${usDate(v.date)}</span></div>
      <div class="c"><span class="lb">Name</span><span class="hw">${esc(v.name)}</span>${v.rental?' <span class="hw">(Rental)</span>':''}</div>
      <div class="c"><span class="lb">Street</span><span class="hw">${esc(v.street)}</span></div>
@@ -536,17 +536,17 @@ function renderSheet(){
 function fit(){const w=$('#wrap').clientWidth||360,s=Math.min(1,w/1100),sh=$('#sheet');sh.style.transform=`scale(${s})`;$('#wrap').style.height=sh.offsetHeight*s+'px'}
 const ro=new ResizeObserver(()=>{if(view==='prev')fit()});ro.observe(document.body);
 
-$('#newBtn').addEventListener('click',()=>{cur=blank();db.inv.push(cur);db.next++;save();fill();show('edit')});
-const openJob=async e=>{const b=e.target.closest('[data-ev]');if(!b)return;const j=JOBS.find(x=>x.ev===b.dataset.ev);const sv=!invFor(j)&&sentFor(j);if(sv){if(await ask('Already sent','Invoice #'+sv.n+' for '+j.name+' was already sent (total $'+money(num(sv.total))+'). Open the PDF?',false,'Open PDF')&&sv.file)window.open(sv.file,'_blank');return}cur=invFor(j);if(!cur){cur=fromJob(j);db.inv.push(cur);db.next++;save()}fill();show('edit')};
+$('#newBtn').addEventListener('click',()=>{cur=blank(!!CFG.numberStart&&!!jobsCache.numbersOn&&today()>=CFG.numberStart);db.inv.push(cur);if(cur.numSrc==='local')db.next++;save();fill();show('edit')});
+const openJob=async e=>{const b=e.target.closest('[data-ev]');if(!b)return;const j=JOBS.find(x=>x.ev===b.dataset.ev);const sv=!invFor(j)&&sentFor(j);if(sv){if(await ask('Already sent','Invoice #'+sv.n+' for '+j.name+' was already sent (total $'+money(num(sv.total))+'). Open the PDF?',false,'Open PDF')&&sv.file)window.open(sv.file,'_blank');return}cur=invFor(j);if(!cur){cur=fromJob(j);db.inv.push(cur);if(cur.numSrc==='local')db.next++;save()}fill();show('edit')};
 $('#jobs').addEventListener('click',openJob);$('#owed').addEventListener('click',openJob);
-$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;cur=db.inv.find(v=>v.n==b.dataset.n);fill();show('edit')});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;cur=db.inv.find(v=>v.appId===b.dataset.a);fill();show('edit')});
 $('#sNext').addEventListener('change',e=>{const n=parseInt(e.target.value,10);if(n>0){db.next=n;save()}renderList()});
 $('#sRate').addEventListener('change',e=>{const n=num(e.target.value);if(n>0){db.rate=n;save()}renderList()});
 $('#hback').addEventListener('click',()=>show(view==='prev'?'edit':'list'));
 $('#bPrev').addEventListener('click',()=>show(view==='prev'?'edit':'prev'));
 $('#bDel').addEventListener('click',async()=>{
   if(!cur||cur.status!=='draft')return;
-  if(!await ask('Delete draft #'+cur.n+'?','This draft ('+(cur.name||'no name')+') will be removed from this device. Nothing has been sent, and nothing is sent now.',false,'Delete'))return;
+  if(!await ask('Delete draft'+(cur.n?' #'+cur.n:'')+'?','This draft ('+(cur.name||'no name')+') will be removed from this device. Nothing has been sent, and nothing is sent now.',false,'Delete'))return;
   const id=cur.appId;db.inv=db.inv.filter(v=>v.appId!==id);save();phDel(id).catch(()=>{});show('list');
 });
 $('#bDone').addEventListener('click',async()=>{
@@ -560,9 +560,12 @@ $('#bDone').addEventListener('click',async()=>{
   if(c.total<0)miss.push('total is below $0.00 (only right for a refund)');
   if(!cur.name)miss.push('client name');if(!cur.email&&!cur.noSend)miss.push('client email (the invoice will be saved but not emailed)');
   if(!c.total)miss.push('total is $0.00');
-  const ok=await ask('Finish invoice #'+cur.n+'?',`${cur.noSend?'Office only: NOT emailed to the client.':'To: '+(cur.email||'(no email)')}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
+  const ok=await ask('Finish invoice'+(cur.n?' #'+cur.n:'')+'?',`${cur.noSend?'Office only: NOT emailed to the client.':'To: '+(cur.email||'(no email)')}${jobsCache.test?'\n(Test mode: the email goes to Taci instead.)':''}\nTotal: $${money(c.total)}${miss.length?'\n\nCheck: '+miss.join('; '):''}\n\nAfter this it can't be changed.`);
   if(!ok)return;
   $('#bDone').disabled=true;$('#bDone').textContent='Making PDF…';
+  if(!cur.n){const n=await getNumber(cur);if(n){cur.n=n;save()}else{
+    await obPut({appId:cur.appId,key:'',pending:true});cur.status='queued';touch();show('list');
+    await ask('Saved, waiting for signal','This invoice gets its number and is sent automatically as soon as the phone has signal. Keep the app open for a moment when you get signal.',true);return}}
   try{
     const pdf=await makePdf();
     const payload=invPayload(pdf.name);
@@ -674,6 +677,12 @@ async function obTx(mode,fn,store='q'){const d=await idb();return new Promise((r
 const phGet=async id=>((await obTx('readonly',s=>s.get(id),'ph'))||{list:[]}).list,phSet=(id,list)=>obTx('readwrite',s=>s.put({appId:id,list}),'ph'),phDel=id=>obTx('readwrite',s=>s.delete(id),'ph');
 const obPut=x=>obTx('readwrite',s=>s.put(x)),obDel=id=>obTx('readwrite',s=>s.delete(id)),obAll=()=>obTx('readonly',s=>s.getAll());
 
+async function getNumber(v){
+  if(!navigator.onLine||!appKey||!CFG.apiUrl)return null;
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);
+    const res=await fetch(CFG.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'number',key:appKey,ev:v.ev||'',date:v.date||today(),appId:v.appId,name:v.name||''}),signal:ac.signal});clearTimeout(tm);
+    const r=await res.json();return r&&r.ok&&r.n?+r.n:null}catch(e){return null}
+}
 let flushing=false,flushAt=0;
 async function flush(){
   if(flushing&&Date.now()-flushAt<120000)return;
@@ -682,6 +691,14 @@ async function flush(){
     const items=await obAll();
     for(const it of items){
       const v=db.inv.find(x=>x.appId===it.appId);
+      if(it.pending){ // finished offline without a number: get one, make the PDF now
+        if(!v||view!=='list')continue;
+        if(!v.n){const n=await getNumber(v);if(!n)break;v.n=n;save()}
+        const keep=cur;cur=v;
+        try{const pdf=await makePdf();Object.assign(it,{pending:false,inv:invPayload(pdf.name),pdf:pdf.b64,filename:pdf.name});v.fileName=pdf.name;await obPut(it)}
+        catch(e){lastErr='Could not make the PDF for a waiting invoice: '+(e&&e.message||e);continue}
+        finally{cur=keep}
+      }
       let r;
       try{
         const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),90000);
@@ -708,6 +725,7 @@ async function refreshJobs(manual){
     if(!r.ok){lastErr=r.error==='bad_key'?'The app code is wrong. Check Settings.':'Could not load jobs ('+r.error+').';banner();return}
     jobsCache={at:Date.now(),sent:r.sent||[],jobs:r.jobs.map(j=>({id:j.id+'|'+j.day,day:j.day,start:j.start,summary:j.summary,location:j.location,description:j.description,area:j.area})),test:!!r.test};
     {const hi=Math.max(0,...(r.sent||[]).map(x=>+x.n||0));if(hi>=db.next){db.next=hi+1;save()}}
+    jobsCache.numbersOn=!!r.nums;jobsCache.nums=r.nums||{};db.inv.forEach(v=>{if(v.numSrc==='server'&&!v.n&&v.ev&&jobsCache.nums[v.ev])v.n=jobsCache.nums[v.ev]});save();
     try{localStorage.setItem(JK,JSON.stringify(jobsCache))}catch(e){}
     JOBS=jobsCache.jobs.map(parse).filter(live);lastErr='';
   }catch(e){if(manual)lastErr='Could not reach the server. Try again with better signal.'}
