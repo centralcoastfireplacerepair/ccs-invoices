@@ -145,7 +145,8 @@ legend+*{clear:both}
 <section id="vEdit" hidden>
   <div id="lock"></div>
   <div id="appt"></div>
-  <form id="fm" autocomplete="off"><fieldset id="fmset" style="all:unset;display:block">
+  <form id="fm" autocomplete="off">
+  <div id="calAdd" hidden style="border:2px solid #b54708;background:#fffaeb;border-radius:12px;padding:12px;margin:10px 0"></div><fieldset id="fmset" style="all:unset;display:block">
   <fieldset><legend>Client</legend>
     <div class="row2"><label class="f">Date<input data-k="date" type="date"></label><label class="f">Email<input data-k="email" type="email" inputmode="email"></label></div>
     <label class="f">Name<input data-k="name"></label>
@@ -431,7 +432,22 @@ function fill(){
   $$('#fm [data-t]').forEach(b=>b.setAttribute('aria-pressed',!!cur[b.dataset.t]));
   $$('#fm [data-m]').forEach(c=>{const m=c.dataset.m;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-mk="${k}" aria-pressed="${!!cur[m][k]}">${l}</button>`).join('')});
   $$('#fm [data-s]').forEach(c=>{const s=c.dataset.s;c.innerHTML=opts(c).map(([k,l])=>`<button type="button" class="chip" data-sk="${esc(k)}" aria-pressed="${cur[s]===k}">${l}</button>`).join('')});
-  parts();adjs();tot();renderAppt();renderThumbs();
+  parts();adjs();tot();renderAppt();renderThumbs();calAdd();
+}
+// Lines from the appointment (Part:/Charge:/Refund:) that aren't on this draft yet, e.g. added to the calendar after Nic started it.
+function calMissing(){
+  if(!cur||cur.status!=='draft'||!cur.ev)return[];
+  const j=(typeof JOBS!=='undefined'?JOBS:[]).find(x=>x.ev===cur.ev);if(!j)return[];
+  const out=[];
+  (j.preParts||[]).forEach(x=>{if(!cur.parts.some(p=>(p.p||'').trim()===x.title))out.push({k:'part',title:x.title,a:x.a})});
+  (j.charges||[]).forEach(x=>{if(!(cur.adj||[]).some(y=>(y.title||'').trim()===x.title))out.push({k:'c',title:x.title,a:x.a})});
+  (j.credits||[]).forEach(x=>{if(!(cur.adj||[]).some(y=>(y.title||'').trim()===x.title))out.push({k:'d',title:x.title,a:x.a})});
+  return out;
+}
+function calAdd(){
+  const box=$('#calAdd');if(!box)return;const L=calMissing();box.hidden=!L.length;if(!L.length){box.innerHTML='';return}
+  box.innerHTML=`<b>The appointment has lines that aren't on this invoice yet:</b><p style="margin:6px 0 10px">${L.map(x=>(x.k==='part'?'Part: ':'')+esc(x.title)+(x.k==='d'?' −$':' $')+esc(x.a)).join('<br>')}</p><button type="button" class="pri" id="calAddBtn" style="width:100%">Add these lines</button>`;
+  $('#calAddBtn').onclick=()=>{calMissing().forEach(x=>{if(x.k==='part'){cur.parts=cur.parts.filter(p=>(p.p||'').trim()||(p.a||'').trim());cur.parts.push({q:'1',p:x.title,a:x.a})}else{cur.adj=cur.adj||[];cur.adj.push({title:x.title,a:x.a,t:x.k})}});touch();fill()};
 }
 function parts(){
   $('#parts').innerHTML=cur.parts.map((p,i)=>`<div class="part"><input data-pi="${i}" data-pf="q" inputmode="decimal" value="${esc(p.q)}" aria-label="Quantity"><input data-pi="${i}" data-pf="p" value="${esc(p.p)}" aria-label="Part"><input data-pi="${i}" data-pf="a" inputmode="decimal" value="${esc(p.a)}" aria-label="Amount"><button type="button" class="rm" data-rm="${i}" aria-label="Remove part">×</button></div>`).join('');
