@@ -339,7 +339,7 @@ function parse(ev){
   const loc=(ev.location||'').replace(/,\s*USA$/,'');const ci=loc.indexOf(',');
   const notes=t.replace(/📁 Invoice Folder:[^\n]*\n*/,'').replace(phone,'').replace(new RegExp(email.replace(/[.+]/g,'\\$&'),'i'),'').replace(/🏠/g,'').replace(/^[ \t]*invoice[ \t]*:.*$/gim,'').replace(/^[ \t]*(?:charge|part|credit|refund)[ \t]*:.*$/gim,'').replace(/^\s+|\s+$/g,'').replace(/\n{3,}/g,'\n\n');
   const pm=name.match(/\(([^)]+)\)/);const w=name.split(/\s+/);const pref=pm?[pm[1].trim(),w[0]].sort((x,y)=>x.length-y.length)[0]:/&| and /i.test(name)?w.slice(0,-1).join(' '):w[0];
-  return{travel:/\u2708/.test(ev.summary||''),charges,credits,preParts,forInv,pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
+  return{travel:/\u2708/.test(ev.summary||''),charges,credits,preParts,summer:/summer\s*(special|promo)/i.test(t+' '+(ev.summary||'')),forInv,pref,ev:ev.id,day:ev.day,start:ev.start,name,email,phone,tax,rental,lock,folder,notes,street:ci>0?loc.slice(0,ci):loc,city:ci>0?loc.slice(ci+1).trim():''};
 }
 const START=CFG.startDate||'';
 const live=j=>!START||j.day>=START;
@@ -382,10 +382,10 @@ function banner(){
 }
 function renderAppt(){
   const j=cur&&cur.ev&&JOBS.find(x=>x.ev===cur.ev);
-  $('#appt').innerHTML=j?`<div class="appt">${j.forInv?`<b>On the invoice</b><p>${esc(j.forInv)}</p><br>`:''}${(j.charges||[]).length||(j.preParts||[]).length||(j.credits||[]).length?`<b>Added to the invoice for you</b><p>${[...(j.preParts||[]).map(x=>'Part: '+esc(x.title)+' $'+esc(x.a)),...(j.charges||[]).map(x=>esc(x.title)+' $'+esc(x.a)),...(j.credits||[]).map(x=>esc(x.title)+' −$'+esc(x.a))].join('<br>')}</p><br>`:''}<b>${j.forInv?'FYI for Nic (not on the invoice)':'From the appointment'}</b>${j.lock?` · 🔒 ${esc(j.lock)}`:''}<p>${esc(j.notes)}</p>${j.folder?`<p><a href="${esc(j.folder)}">Open past invoices folder</a></p>`:''}</div>`:'';
+  $('#appt').innerHTML=j?`<div class="appt">${j.forInv?`<b>On the invoice</b><p>${esc(j.forInv)}</p><br>`:''}${(j.charges||[]).length||(j.preParts||[]).length||(j.credits||[]).length||j.summer?`<b>Added to the invoice for you</b><p>${[...(j.preParts||[]).map(x=>'Part: '+esc(x.title)+' $'+esc(x.a)),...(j.charges||[]).map(x=>esc(x.title)+' $'+esc(x.a)),...(j.credits||[]).map(x=>esc(x.title)+' −$'+esc(x.a)),...(j.summer?['Summer discount −$20']:[])].join('<br>')}</p><br>`:''}<b>${j.forInv?'FYI for Nic (not on the invoice)':'From the appointment'}</b>${j.lock?` · 🔒 ${esc(j.lock)}`:''}<p>${esc(j.notes)}</p>${j.folder?`<p><a href="${esc(j.folder)}">Open past invoices folder</a></p>`:''}</div>`:'';
 }
 function fromJob(j){
-  const srv=!!CFG.numberStart&&!!jobsCache.numbersOn&&j.day>=CFG.numberStart;const v=blank(srv);if(srv)v.n=(jobsCache.nums||{})[j.ev]||null;const adj=j.travel?[{title:'Travel fee',a:String(CFG.travelFee||25),t:'c',auto:'travel'}]:[];(j.charges||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'c'}));(j.credits||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'d'}));if((j.preParts||[]).length)v.parts=j.preParts.map(x=>({q:'1',p:x.title,a:x.a}));Object.assign(v,{adj,problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
+  const srv=!!CFG.numberStart&&!!jobsCache.numbersOn&&j.day>=CFG.numberStart;const v=blank(srv);if(srv)v.n=(jobsCache.nums||{})[j.ev]||null;const adj=j.travel?[{title:'Travel fee',a:String(CFG.travelFee||25),t:'c',auto:'travel'}]:[];(j.charges||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'c'}));(j.credits||[]).forEach(c=>adj.push({title:c.title,a:c.a,t:'d'}));if(j.summer)adj.push({title:'Summer discount',a:'20',t:'d',auto:'summer'});if((j.preParts||[]).length)v.parts=j.preParts.map(x=>({q:'1',p:x.title,a:x.a}));Object.assign(v,{adj,problem:j.forInv||'',pref:j.pref,ev:j.ev,date:j.day,name:j.name,email:j.email,phone:j.phone,street:j.street,city:j.city,rental:j.rental,tax:j.tax});
   return v;
 }
 
@@ -442,6 +442,7 @@ function calMissing(){
   (j.preParts||[]).forEach(x=>{if(!cur.parts.some(p=>(p.p||'').trim()===x.title))out.push({k:'part',title:x.title,a:x.a})});
   (j.charges||[]).forEach(x=>{if(!(cur.adj||[]).some(y=>(y.title||'').trim()===x.title))out.push({k:'c',title:x.title,a:x.a})});
   (j.credits||[]).forEach(x=>{if(!(cur.adj||[]).some(y=>(y.title||'').trim()===x.title))out.push({k:'d',title:x.title,a:x.a})});
+  if(j.summer&&!(cur.adj||[]).some(y=>/summer/i.test(y.title||'')))out.push({k:'d',title:'Summer discount',a:'20'});
   return out;
 }
 function calAdd(){
